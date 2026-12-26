@@ -79,8 +79,8 @@ export function SubNavbar() {
     const { t } = useLanguage();
     const pathname = usePathname();
 
-    // Do not show on responses or respond page or landing page
-    if (pathname.includes('/respond/') || pathname === '/') return null;
+    // Do not show on responses, respond page, landing page, or login page
+    if (pathname.includes('/respond/') || pathname === '/' || pathname.startsWith('/login')) return null;
 
     const navItems = [
         {

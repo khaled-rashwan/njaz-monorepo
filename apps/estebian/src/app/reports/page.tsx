@@ -101,7 +101,7 @@ export default function ReportsPage() {
                         <FuturisticPanel glowColor="cyan" size="lg">
                             <div className="text-center py-12 px-6">
                                 <h2 className="text-2xl font-bold text-white mb-3">{t('Authentication Required', 'المصادقة مطلوبة')}</h2>
-                                <a href={getDashboardUrl(getCurrentUrl())} className="futuristic-btn-primary px-8 py-3">{t('Sign In', 'تسجيل الدخول')}</a>
+                                <Link href="/login?redirect_url=%2Freports" className="futuristic-btn-primary px-8 py-3">{t('Sign In', 'تسجيل الدخول')}</Link>
                             </div>
                         </FuturisticPanel>
                     ) : publishedSurveys.length === 0 ? (

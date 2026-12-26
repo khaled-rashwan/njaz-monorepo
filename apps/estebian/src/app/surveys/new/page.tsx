@@ -261,9 +261,9 @@ export default function NewSurveyPage() {
                             </div>
                             <h2 className="text-2xl font-bold text-white mb-3">{t('Authentication Required', 'المصادقة مطلوبة')}</h2>
                             <p className="text-slate-400 mb-6">{t('Please sign in to create surveys.', 'يرجى تسجيل الدخول لإنشاء استبيانات.')}</p>
-                            <a href={getDashboardUrl(getCurrentUrl())} className="futuristic-btn-primary inline-flex items-center gap-2">
+                            <Link href="/login?redirect_url=%2Fsurveys%2Fnew" className="futuristic-btn-primary inline-flex items-center gap-2">
                                 {t('Sign In', 'تسجيل الدخول')}
-                            </a>
+                            </Link>
                         </div>
                     </FuturisticPanel>
                 </main>

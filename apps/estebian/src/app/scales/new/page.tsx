@@ -339,9 +339,9 @@ export default function NewScalePage() {
                         <div className="text-center py-12 px-6">
                             <h2 className="text-2xl font-bold text-white mb-3">{t('Authentication Required', 'المصادقة مطلوبة')}</h2>
                             <p className="text-slate-400 mb-6">{t('Please sign in to create scales.', 'يرجى تسجيل الدخول لإنشاء مقاييس.')}</p>
-                            <a href={getDashboardUrl(getCurrentUrl())} className="futuristic-btn-primary inline-flex items-center gap-2">
+                            <Link href="/login?redirect_url=%2Fscales%2Fnew" className="futuristic-btn-primary inline-flex items-center gap-2">
                                 {t('Sign In', 'تسجيل الدخول')}
-                            </a>
+                            </Link>
                         </div>
                     </FuturisticPanel>
                 </main>

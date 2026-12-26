@@ -11,6 +11,7 @@ interface SharedHeaderProps {
     externalUser?: User | null;
     externalLogout?: () => Promise<void>;
     userAvatar?: string;
+    loginUrl?: string;
 }
 
 interface User {
@@ -29,7 +30,8 @@ export function SharedHeader({
     LanguageSwitcher,
     externalUser,
     externalLogout,
-    userAvatar
+    userAvatar,
+    loginUrl
 }: SharedHeaderProps) {
     const [internalUser, setInternalUser] = useState<User | null>(null);
     const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -83,6 +85,11 @@ export function SharedHeader({
     // Get current URL for redirection
     const currentUrl = getCurrentUrl();
     const dashboardUrl = getDashboardUrl(currentUrl);
+    const signInHref = loginUrl || (
+        currentApp === 'estebian'
+            ? `/login${currentUrl ? `?redirect_url=${encodeURIComponent(currentUrl)}` : ''}`
+            : dashboardUrl
+    );
 
     // Get current app info for center logo
     const currentAppInfo = currentApp ? NJAZ_APPS.find(app => app.id === currentApp) : null;
@@ -163,7 +170,7 @@ export function SharedHeader({
                                 {!user ? (
                                     /* Logged Out State */
                                     <a
-                                        href={dashboardUrl}
+                                        href={signInHref}
                                         className="flex items-center gap-2 px-3 sm:px-4 py-2 rounded-lg text-sm font-medium text-cyan-400 border border-cyan-500/30 hover:border-cyan-500/50 transition-all"
                                         style={{
                                             background: 'linear-gradient(135deg, rgba(30, 40, 55, 0.8) 0%, rgba(20, 28, 40, 0.9) 100%)',
