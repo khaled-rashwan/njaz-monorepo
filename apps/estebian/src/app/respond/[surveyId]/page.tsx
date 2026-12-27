@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useParams } from 'next/navigation';
+import Link from 'next/link';
 import { Survey, Scale, SurveyResponse, Statement, ScaleOption } from '@/lib/types';
 import { getPublishedSurveyById, getScaleById, saveResponse, generateId } from '@/lib/storage';
 
@@ -30,6 +31,26 @@ export default function RespondPage() {
     const [demographicAnswers, setDemographicAnswers] = useState<Record<string, any>>({});
     const [scaleAnswers, setScaleAnswers] = useState<Record<string, number>>({});
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const [isStandalone, setIsStandalone] = useState(false);
+    const [isAndroidBrowser, setIsAndroidBrowser] = useState(false);
+    const [androidIntentUrl, setAndroidIntentUrl] = useState('');
+
+    useEffect(() => {
+        if (typeof window !== 'undefined') {
+            const standalone =
+                window.matchMedia('(display-mode: standalone)').matches ||
+                document.referrer.includes('android-app://');
+            const android = /Android/i.test(navigator.userAgent);
+            setIsStandalone(standalone);
+            setIsAndroidBrowser(!standalone && android);
+            if (!standalone && android && surveyId) {
+                const fallback = encodeURIComponent(window.location.href);
+                setAndroidIntentUrl(
+                    `intent://www.estebian.njaz.org/respond/${encodeURIComponent(surveyId)}#Intent;scheme=https;package=org.njaz.estebian;S.browser_fallback_url=${fallback};end`
+                );
+            }
+        }
+    }, [surveyId]);
 
     // Language from survey (single language)
     const language = survey?.language || 'ar';
@@ -223,7 +244,15 @@ export default function RespondPage() {
                     <h1 className="text-xl font-bold text-white mb-2">
                         {language === 'ar' ? 'الاستبيان غير متاح' : 'Survey Not Available'}
                     </h1>
-                    <p className="text-slate-400">{error}</p>
+                    <p className="text-slate-400 mb-6">{error}</p>
+                    {isStandalone && (
+                        <Link
+                            href="/"
+                            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 hover:bg-cyan-500/25 text-sm font-semibold transition-all"
+                        >
+                            {language === 'ar' ? 'العودة للرئيسية' : 'Return to Home'}
+                        </Link>
+                    )}
                 </div>
             </div>
         );
@@ -242,10 +271,28 @@ export default function RespondPage() {
                             {survey.title}
                         </span>
                     </div>
-                    <span className={`text-xs px-2 py-1 rounded ${language === 'ar' ? 'bg-blue-500/20 text-blue-400' : 'bg-orange-500/20 text-orange-400'
-                        }`}>
-                        {language === 'ar' ? 'عربي' : 'EN'}
-                    </span>
+                    <div className="flex items-center gap-2">
+                        {isAndroidBrowser && androidIntentUrl && (
+                            <a
+                                href={androidIntentUrl}
+                                className="text-xs px-2.5 py-1 rounded-lg bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 hover:bg-cyan-500/25 font-medium transition-all"
+                            >
+                                {t('Open in App ↗', 'فتح في التطبيق ↗')}
+                            </a>
+                        )}
+                        {isStandalone && (
+                            <Link
+                                href="/"
+                                className="text-xs px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-slate-300 hover:text-white transition-all"
+                            >
+                                {t('Home', 'الرئيسية')}
+                            </Link>
+                        )}
+                        <span className={`text-xs px-2 py-1 rounded ${language === 'ar' ? 'bg-blue-500/20 text-blue-400' : 'bg-orange-500/20 text-orange-400'
+                            }`}>
+                            {language === 'ar' ? 'عربي' : 'EN'}
+                        </span>
+                    </div>
                 </div>
                 {/* Progress Bar */}
                 <div className="h-1 bg-slate-800">
@@ -410,10 +457,29 @@ export default function RespondPage() {
                                 {t('Your response has been submitted successfully.',
                                     'تم إرسال استجابتك بنجاح.')}
                             </p>
-                            <p className="text-sm text-slate-500 italic">
-                                {t('You may close this window safely.',
-                                    'يمكنك إغلاق هذه النافذة بأمان.')}
-                            </p>
+                            {isStandalone ? (
+                                <Link
+                                    href="/"
+                                    className="inline-flex items-center gap-2 px-8 py-3.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white font-bold transition-all shadow-lg shadow-cyan-500/20"
+                                >
+                                    {t('Return to Estebian', 'العودة للرئيسية')}
+                                </Link>
+                            ) : (
+                                <div className="space-y-3">
+                                    <p className="text-sm text-slate-500 italic">
+                                        {t('You may close this window safely.',
+                                            'يمكنك إغلاق هذه النافذة بأمان.')}
+                                    </p>
+                                    <div>
+                                        <Link
+                                            href="/"
+                                            className="text-xs text-cyan-400/80 hover:text-cyan-300 underline-offset-4 hover:underline transition-colors"
+                                        >
+                                            {t('Explore Estebian Platform', 'استكشف منصة استبيان')}
+                                        </Link>
+                                    </div>
+                                </div>
+                            )}
                         </div>
                     )}
                 </div>
