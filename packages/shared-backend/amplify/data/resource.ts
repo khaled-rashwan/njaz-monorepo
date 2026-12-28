@@ -10,6 +10,7 @@ import { initiateReport } from '../functions/initiateReport/resource';
 import { analyzeData } from '../functions/analyzeData/resource';
 import { researchPipeline } from '../functions/researchPipeline/resource';
 import { simulationEngine } from '../functions/simulationEngine/resource';
+import { recordAppTelemetry } from '../functions/recordAppTelemetry/resource';
 
 
 /**
@@ -125,6 +126,19 @@ const schema = a.schema({
         .returns(a.json())
         .handler(a.handler.function(manageUsers))
         .authorization((allow) => [allow.groups(['admins'])]),
+
+    recordAppTelemetry: a.mutation()
+        .arguments({
+            eventType: a.string().required(),
+            platform: a.string().required(),
+            testerToken: a.string(),
+            userEmail: a.string(),
+            userId: a.string(),
+            surveyId: a.string(),
+        })
+        .returns(a.json())
+        .handler(a.handler.function(recordAppTelemetry))
+        .authorization((allow) => [allow.publicApiKey(), allow.authenticated()]),
 });
 
 export type Schema = ClientSchema<typeof schema>;

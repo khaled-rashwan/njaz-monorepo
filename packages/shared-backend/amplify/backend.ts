@@ -14,6 +14,7 @@ import { generateReportPdf } from './functions/generateReportPdf/resource';
 import { storage } from './storage/resource';
 import { researchPipeline } from './functions/researchPipeline/resource';
 import { simulationEngine } from './functions/simulationEngine/resource';
+import { recordAppTelemetry } from './functions/recordAppTelemetry/resource';
 
 /**
  * Njaz Platform Backend
@@ -34,6 +35,7 @@ const backend = defineBackend({
     generateReportPdf,
     researchPipeline,
     simulationEngine,
+    recordAppTelemetry,
 });
 
 // Grant permissions to the submitResponse function
@@ -157,6 +159,14 @@ backend.storage.resources.bucket.grantReadWrite(backend.generateReportPdf.resour
 // Grant storage access to new Scholar workflow functions
 backend.storage.resources.bucket.grantReadWrite(backend.researchPipeline.resources.lambda);
 backend.storage.resources.bucket.grantReadWrite(backend.simulationEngine.resources.lambda);
+
+// Grant DynamoDB read/write access to recordAppTelemetry function
+const playTesterTable = backend.data.resources.tables['EstebianPlayTester'];
+const appTelemetryTable = backend.data.resources.tables['EstebianAppTelemetry'];
+backend.recordAppTelemetry.addEnvironment('ESTEBIAN_PLAY_TESTER_TABLE', playTesterTable.tableName);
+backend.recordAppTelemetry.addEnvironment('ESTEBIAN_APP_TELEMETRY_TABLE', appTelemetryTable.tableName);
+playTesterTable.grantReadWriteData(backend.recordAppTelemetry.resources.lambda);
+appTelemetryTable.grantReadWriteData(backend.recordAppTelemetry.resources.lambda);
 
 // Export types for frontend usage
 export type { Schema } from './data/resource';

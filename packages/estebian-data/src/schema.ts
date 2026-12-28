@@ -126,6 +126,72 @@ export const estebianSchema = {
             allow.groups(['admins']),
             allow.groups(['estebian-access']),
         ]),
+
+    // ============================================
+    // PLAY STORE CLOSED TESTER - Google Play 12x14 Launch Tracker
+    // ============================================
+    EstebianPlayTester: a
+        .model({
+            email: a.string().required(),
+            name: a.string().required(),
+            testerToken: a.string().required(),
+            track: a.enum(['android_closed', 'web_reviewer']),
+            addedToPlayConsole: a.boolean().default(false),
+            manualInstallVerified: a.boolean().default(false),
+            platformsSeen: a.string().array(),
+            twaActiveDates: a.string().array(),
+            allActiveDates: a.string().array(),
+            firstTwaOpenAt: a.datetime(),
+            lastTwaOpenAt: a.datetime(),
+            lastSeenAt: a.datetime(),
+            lastPlatform: a.string(),
+            surveysSubmittedCount: a.integer().default(0),
+            twaSurveysSubmittedCount: a.integer().default(0),
+            lastSurveySubmittedAt: a.datetime(),
+            lastSurveyId: a.string(),
+            feedbackNotes: a.string(),
+        })
+        .authorization((allow) => [
+            allow.groups(['admins']),
+        ]),
+
+    // ============================================
+    // APP TELEMETRY - First-party Android TWA vs. Web usage per user
+    // ============================================
+    EstebianAppTelemetry: a
+        .model({
+            id: a.id().required(),
+            email: a.string(),
+            platformsSeen: a.string().array(),
+            twaActiveDates: a.string().array(),
+            allActiveDates: a.string().array(),
+            firstTwaOpenAt: a.datetime(),
+            lastTwaOpenAt: a.datetime(),
+            lastSeenAt: a.datetime(),
+            lastPlatform: a.string(),
+            surveysSubmittedCount: a.integer().default(0),
+            twaSurveysSubmittedCount: a.integer().default(0),
+            lastSurveySubmittedAt: a.datetime(),
+        })
+        .authorization((allow) => [
+            allow.groups(['admins']),
+        ]),
+
+    // ============================================
+    // PLAY LAUNCH CONFIG - Singleton launch configuration
+    // ============================================
+    EstebianPlayConfig: a
+        .model({
+            id: a.string().required(),
+            testingStartDate: a.string(),
+            targetDemoSurveyId: a.string(),
+            releaseVersion: a.string(),
+            packageName: a.string(),
+        })
+        .identifier(['id'])
+        .authorization((allow) => [
+            allow.groups(['admins']),
+        ]),
 };
 
 // Type export for frontend usage

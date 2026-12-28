@@ -32,27 +32,40 @@ export const handler: AppSyncResolverHandler<any, any> = async (event) => {
     try {
         switch (action) {
             case 'listUsers': {
-                const res = await client.send(new ListUsersCommand({ UserPoolId: userPoolId }));
-                
+                const allCognitoUsers: any[] = [];
+                let paginationToken: string | undefined = undefined;
+
+                do {
+                    const res: any = await client.send(new ListUsersCommand({
+                        UserPoolId: userPoolId,
+                        PaginationToken: paginationToken,
+                    }));
+                    allCognitoUsers.push(...(res.Users || []));
+                    paginationToken = res.PaginationToken;
+                } while (paginationToken);
+
                 // Fetch groups for each user and map fields
-                const usersWithGroups = await Promise.all((res.Users || []).map(async (user) => {
+                const usersWithGroups = await Promise.all(allCognitoUsers.map(async (user) => {
                     const groupsRes = await client.send(new AdminListGroupsForUserCommand({
                         UserPoolId: userPoolId,
                         Username: user.Username
                     }));
-                    
-                    const emailParam = user.Attributes?.find(a => a.Name === 'email');
+
+                    const emailParam = user.Attributes?.find((a: any) => a.Name === 'email');
+                    const subParam = user.Attributes?.find((a: any) => a.Name === 'sub');
                     return {
                         id: user.Username,
                         username: user.Username,
+                        sub: subParam ? subParam.Value : user.Username,
                         email: emailParam ? emailParam.Value : '',
                         status: user.UserStatus,
                         enabled: user.Enabled,
                         createdAt: user.UserCreateDate?.toISOString() || new Date().toISOString(),
-                        groups: JSON.stringify((groupsRes.Groups || []).map(g => g.GroupName))
+                        lastModifiedAt: user.UserLastModifiedDate?.toISOString() || null,
+                        groups: JSON.stringify((groupsRes.Groups || []).map((g: any) => g.GroupName))
                     };
                 }));
-                
+
                 return JSON.stringify({ users: usersWithGroups });
             }
             

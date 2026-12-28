@@ -28,13 +28,13 @@
 - [ ] **Track A:** Collect **15–18 Gmail addresses** from friends/colleagues with Android phones (gives a 3–6 tester safety buffer above Google's strict 12-tester minimum).
 - [ ] **Track B:** Confirm your test survey (`https://www.estebian.njaz.org/respond/5cc79dac-8feb-40a5-bcdd-3c16f827614c`) is published and ready to receive responses.
 
-### Stage 2 — Submit Closed Testing (**Serial — Once Emails Are Collected**)
-- [ ] **Step 2.1:** Open **Closed Testing — Alpha → Testers**, click **Create email list** (`Closed Testers`), paste all 15–18 Gmail addresses, check the list checkbox, and click **Save**. *(All 178 countries/regions are already saved.)*
-- [ ] **Step 2.2:** Open **Internal Testing → Releases**, find **`2 (1.0.1.0)`**, click **Promote release → Closed testing - Alpha**, verify release notes, and click **Save**.
-- [ ] **Step 2.3:** Open **Publishing Overview** and click **Send changes for review**.
-- [ ] **Step 2.4:** Wait for Google's approval email (usually **1–3 days**). *Do not send the opt-in link until approved.*
+### Stage 2 — Submit Closed Testing (**Serial — Done!**)
+- [x] **Step 2.1:** Created **`Closed Testers`** email list (`khaled.rashwan.rashed@gmail.com`, `dina.adel.helal@gmail.com`), checked it, and saved. *(All 178 countries/regions are already saved.)*
+- [x] **Step 2.2:** Finalized draft release **`2 (1.0.1.0)`** on **Closed testing — Alpha** (`Ready to release`) and saved.
+- [x] **Step 2.3:** Sent all changes for review in **Publishing Overview** (**Closed testing — Alpha** is **Active** & **`In review`**).
+- [x] **Step 2.4:** **Approved by Google!** (`Dec 27, 3:51 PM` — **Closed testing — Alpha** is **`Active`** & **`Available to selected testers`**!)
 
-### Stage 3 — Day 0: Testers Opt In, Install & Test (**Serial — After Approval**)
+### Stage 3 — Day 0: Testers Opt In, Install & Test (**NOW!**)
 - [ ] **Step 3.1:** Send **WhatsApp Message #2** (below) to all 15–18 testers.
 - [ ] **Step 3.2:** Open **Play Console Dashboard** and confirm **`12+ testers currently opted-in`** (Day 1 of the 14-day clock starts as soon as the 12th tester opts in!).
 
@@ -86,15 +86,15 @@ https://www.estebian.njaz.org/respond/5cc79dac-8feb-40a5-bcdd-3c16f827614c
 
 | # | Name | Gmail (Play Store Account) | Added in Console? | Opted-In & Installed? | Day 1 Survey? | Day 5 Open? | Day 10 Open? | Feedback Note |
 |---|---|---|---|---|---|---|---|---|
-| 1 | Khaled Rashwan | `khaled.rashwan.rashed@gmail.com` | [ ] | [ ] | [ ] | [ ] | [ ] | |
-| 2 | | | [ ] | [ ] | [ ] | [ ] | [ ] | |
-| 3 | | | [ ] | [ ] | [ ] | [ ] | [ ] | |
-| 4 | | | [ ] | [ ] | [ ] | [ ] | [ ] | |
-| 5 | | | [ ] | [ ] | [ ] | [ ] | [ ] | |
-| 6 | | | [ ] | [ ] | [ ] | [ ] | [ ] | |
-| 7 | | | [ ] | [ ] | [ ] | [ ] | [ ] | |
-| 8 | | | [ ] | [ ] | [ ] | [ ] | [ ] | |
-| 9 | | | [ ] | [ ] | [ ] | [ ] | [ ] | |
+| 1 | Khaled Rashwan | `khaled.rashwan.rashed@gmail.com` | [x] | [ ] | [ ] | [ ] | [ ] | Owner device (Android) |
+| 2 | Dina Adel Helal | `dina.adel.helal@gmail.com` | [x] | [ ] | [ ] | [ ] | [ ] | |
+| 3 | Menna Rashwan | `mennarashwan022@gmail.com` | [x] | [ ] | [ ] | [ ] | [ ] | |
+| 4 | Eman Rashwan | `eashedeman54@gmail.com` | [x] | [ ] | [ ] | [ ] | [ ] | Confirm native Google Play Store (Huawei tablet) |
+| 5 | Mariam Rashed | `mariamrashed556@gmail.com` | [x] | [ ] | [ ] | [ ] | [ ] | |
+| 6 | Marwa Rashed | `marwa.r.rashed@gmail.com` | [x] | [ ] | [ ] | [ ] | [ ] | |
+| 7 | Amira Rashed | `amirarashed710@gmail.com` | [x] | [ ] | [ ] | [ ] | [ ] | |
+| 8 | Samia Gomaa | `samiagomaa879@gmail.com` | [x] | [ ] | [ ] | [ ] | [ ] | |
+| 9 | Somia Mahmoud | `sm2328@fayoum.edu.eg` | [x] | [ ] | [ ] | [ ] | [ ] | Android Play Store ✅ (edu Google account — if blocked, switch to personal Gmail) |
 | 10 | | | [ ] | [ ] | [ ] | [ ] | [ ] | |
 | 11 | | | [ ] | [ ] | [ ] | [ ] | [ ] | |
 | 12 | | | [ ] | [ ] | [ ] | [ ] | [ ] | |
@@ -102,6 +102,12 @@ https://www.estebian.njaz.org/respond/5cc79dac-8feb-40a5-bcdd-3c16f827614c
 | 14 | | | [ ] | [ ] | [ ] | [ ] | [ ] | |
 | 15 | | | [ ] | [ ] | [ ] | [ ] | [ ] | |
 | 16 | | | [ ] | [ ] | [ ] | [ ] | [ ] | |
+
+### Bonus Web / Researcher Testers *(not counted toward Google's 12 Android testers)*
+
+| # | Name | Email | Platform | Role / Focus | Feedback |
+|---|---|---|---|---|---|
+| W1 | Dalia Ahmed | `dalia.ahmed2403@gmail.com` | iOS / Web | Researcher (surveys & scales UX) | |
 
 ---
 
@@ -113,10 +119,29 @@ https://www.estebian.njaz.org/respond/5cc79dac-8feb-40a5-bcdd-3c16f827614c
    > Recruited academic peers, researchers, and colleagues using Android devices via direct invitation, sharing a live psychometric survey workflow (scale browsing, in-app survey response via Android App Links, account sign-in, and statistical report generation) and collecting structured UX feedback via direct messaging and Play Store private feedback.
 
 2. **What feedback did you receive from testers, and what changes did you make?**
-   > - Improved the launcher adaptive icon safe-zone padding and unified brand identity for Estebian.
+   > - Improved the launcher adaptive icon safe-zone padding and unified brand identity for Estebian across the app, login screen, and survey response pages.
    > - Added a native bilingual (Arabic RTL / English LTR) in-app authentication flow (`/login`) to eliminate external browser redirects.
-   > - Enhanced in-app survey deep-linking and post-submission navigation back to the home dashboard.
+   > - Enhanced in-app survey deep-linking (Android App Links), post-submission navigation back to the home dashboard, and redesigned the mobile survey header with a slim dismissible Smart App Banner.
    > - *(Add 1–2 specific notes from your testers during Days 5–10 here)*
 
 3. **How did you decide your app is ready for production?**
    > Verified zero crashes across 14+ days of testing on multiple Android devices, validated end-to-end survey creation, anonymous & in-app response submission, Arabic RTL layout consistency, and automated psychometric report generation.
+
+---
+
+## 6. Google Play Console — Data Safety Form Reference (`App content → Data safety`)
+
+Use these exact selections in Google Play Console so your Data Safety declaration matches `https://www.njaz.org/privacy` and Estebian's first-party in-app telemetry:
+
+- **Does your app collect or share any of the required user data types?** → **Yes**
+- **Is all of the user data collected by your app encrypted in transit?** → **Yes** (HTTPS / AWS AppSync & Cognito)
+- **Do you provide a way for users to request that their data is deleted?** → **Yes** (`https://www.njaz.org/privacy#deletion`)
+
+| Category | Data Type | Collected? | Shared? | Ephemeral? | Required or Optional? | Purpose |
+|---|---|---|---|---|---|---|
+| **Personal info** | **Name** | Yes | No | No | Optional (account profile / invited tester name) | App functionality, Account management |
+| **Personal info** | **Email address** | Yes | No | No | Required for account sign-in (optional for anonymous respondents) | App functionality, Account management |
+| **Personal info** | **User IDs** | Yes | No | No | Required for account sign-in (Cognito `sub` / tester token) | App functionality, Account management |
+| **App activity** | **App interactions** | Yes | No | No | Collected automatically (first-party TWA vs. web session dates & milestone counts) | App functionality, Analytics |
+| **App activity** | **Other user-generated content** | Yes | No | No | Optional / feature-dependent (scales, surveys, responses, tester feedback) | App functionality |
+| **Device or other IDs** | **Device or other IDs** | **No** | — | — | Not collected (no Android Advertising ID, IMEI, or hardware fingerprint) | — |

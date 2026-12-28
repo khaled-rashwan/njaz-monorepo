@@ -2,106 +2,11 @@
 
 import { useState, useEffect } from 'react';
 import { getCurrentUser } from 'aws-amplify/auth';
-import { useRouter } from 'next/navigation';
-import Image from 'next/image';
 import Link from 'next/link';
 import { useLanguage, LanguageSwitcher } from '@/components/LanguageContext';
+import { JoinSurveyPanel } from '@/components/JoinSurveyPanel';
 import { SharedHeader, SharedFooter, FuturisticPanel } from '@njaz/ui-components';
 import { getSurveys, getResponses, getReports } from '@/lib/storage';
-
-function extractSurveyId(raw: string): string | null {
-    const trimmed = raw.trim();
-    if (!trimmed) return null;
-    const match = trimmed.match(/\/respond\/([a-zA-Z0-9_-]+)/);
-    if (match?.[1]) return match[1];
-    if (/^[a-zA-Z0-9_-]{8,64}$/.test(trimmed) && !trimmed.includes('http')) {
-        return trimmed;
-    }
-    return null;
-}
-
-function JoinSurveyBar({ t }: { t: (en: string, ar: string) => string }) {
-    const router = useRouter();
-    const [showInput, setShowInput] = useState(false);
-    const [inputVal, setInputVal] = useState('');
-    const [hint, setHint] = useState('');
-
-    const handleClipboardOpen = async () => {
-        setHint('');
-        try {
-            if (navigator.clipboard?.readText) {
-                const text = await navigator.clipboard.readText();
-                const id = extractSurveyId(text);
-                if (id) {
-                    router.push(`/respond/${id}`);
-                    return;
-                }
-                setHint(
-                    t(
-                        'No Estebian survey link found in clipboard — paste it below.',
-                        'لم يتم العثور على رابط استبيان في الحافظة — الصقه بالأسفل.'
-                    )
-                );
-            }
-        } catch {
-            // Clipboard permission declined; reveal input fallback
-        }
-        setShowInput(true);
-    };
-
-    const handleManualSubmit = (e: React.FormEvent) => {
-        e.preventDefault();
-        const id = extractSurveyId(inputVal);
-        if (id) {
-            router.push(`/respond/${id}`);
-        } else {
-            setHint(t('Please enter a valid Estebian survey link.', 'يرجى إدخال رابط استبيان صحيح.'));
-        }
-    };
-
-    return (
-        <div className="max-w-xl mx-auto">
-            <div className="flex flex-wrap items-center justify-center gap-2">
-                <button
-                    type="button"
-                    onClick={handleClipboardOpen}
-                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900/80 border border-cyan-500/30 hover:border-cyan-400 text-cyan-300 hover:text-white text-sm font-medium transition-all"
-                >
-                    <span className="material-symbols-outlined text-base">content_paste_go</span>
-                    <span>{t('Open Copied Survey Link', 'فتح رابط استبيان منسوخ')}</span>
-                </button>
-                {!showInput && (
-                    <button
-                        type="button"
-                        onClick={() => setShowInput(true)}
-                        className="text-xs text-slate-400 hover:text-cyan-400 px-2 py-1 transition-colors"
-                    >
-                        {t('or type/paste', 'أو إدخال يدوي')}
-                    </button>
-                )}
-            </div>
-            {showInput && (
-                <form onSubmit={handleManualSubmit} className="mt-3 flex items-center gap-2">
-                    <input
-                        type="text"
-                        value={inputVal}
-                        onChange={(e) => setInputVal(e.target.value)}
-                        dir="ltr"
-                        placeholder="https://www.estebian.njaz.org/respond/..."
-                        className="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-950/80 border border-slate-700 text-white text-sm placeholder-slate-500 focus:outline-none focus:border-cyan-400"
-                    />
-                    <button
-                        type="submit"
-                        className="px-4 py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-sm font-bold transition-all"
-                    >
-                        {t('Open', 'فتح')}
-                    </button>
-                </form>
-            )}
-            {hint && <p className="mt-2 text-center text-xs text-amber-300">{hint}</p>}
-        </div>
-    );
-}
 
 interface User {
     username: string;
@@ -214,8 +119,8 @@ export default function DashboardPage() {
                                     </svg>
                                     {t('Get Started Free', 'ابدأ مجاناً')}
                                 </Link>
-                                <div className="mt-5">
-                                    <JoinSurveyBar t={t} />
+                                <div className="mt-8">
+                                    <JoinSurveyPanel t={t} direction={direction} variant="hero" />
                                 </div>
                             </div>
 
@@ -515,7 +420,7 @@ export default function DashboardPage() {
                             </div>
 
                             <div className="mb-8">
-                                <JoinSurveyBar t={t} />
+                                <JoinSurveyPanel t={t} direction={direction} variant="dashboard" />
                             </div>
 
                             <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">

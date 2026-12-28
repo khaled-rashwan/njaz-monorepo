@@ -35,7 +35,11 @@ async function verifyAuthSession(): Promise<void> {
     } catch (error: any) {
         const message = error?.message || '';
         console.warn('⚠️ Stale or invalid auth session found, clearing tokens:', message);
-        await clearAuthAndSignOut();
+        try {
+            await clearAuthAndSignOut();
+        } catch (signOutError) {
+            console.warn('⚠️ Failed to clear stale auth session:', signOutError);
+        }
     }
 }
 
@@ -52,25 +56,40 @@ export function AmplifyProvider({ children }: AmplifyProviderProps) {
     const [isReady, setIsReady] = useState(false);
 
     useEffect(() => {
+        let mounted = true;
         async function configure() {
-            console.log('🔧 Configuring Amplify...');
-            const config = await loadAmplifyConfig();
-            if (config) {
-                configureAmplifyAuth(config);
-                console.log('✅ Amplify configured successfully');
+            try {
+                console.log('🔧 Configuring Amplify...');
+                const config = await loadAmplifyConfig();
+                if (config) {
+                    configureAmplifyAuth(config);
+                    console.log('✅ Amplify configured successfully');
 
-                // Verify auth session after configuration
-                await verifyAuthSession();
-            } else {
-                console.error('❌ Failed to configure Amplify - config is null');
+                    // Verify auth session after configuration
+                    await verifyAuthSession();
+                } else {
+                    console.error('❌ Failed to configure Amplify - config is null');
+                }
+            } catch (error) {
+                console.error('❌ Unexpected error during Amplify initialization:', error);
+            } finally {
+                if (mounted) {
+                    setIsReady(true);
+                }
             }
-            setIsReady(true);
         }
         configure();
+        return () => {
+            mounted = false;
+        };
     }, []);
 
     if (!isReady) {
-        return null;
+        return (
+            <div className="min-h-screen flex items-center justify-center futuristic-bg">
+                <div className="w-12 h-12 border-4 border-cyan-500/30 border-t-cyan-500 rounded-full animate-spin" />
+            </div>
+        );
     }
 
     return <>{children}</>;

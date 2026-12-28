@@ -7,6 +7,7 @@ import { useLanguage } from '@/components/LanguageContext';
 import { useEffect } from 'react';
 
 import { SubNavbar } from '@/components/navigation';
+import { AppTelemetryBeacon } from '@/components/AppTelemetryBeacon';
 
 function LayoutContent({ children }: { children: React.ReactNode }) {
     const { direction, language } = useLanguage();
@@ -32,6 +33,7 @@ function LayoutContent({ children }: { children: React.ReactNode }) {
 
     return (
         <>
+            <AppTelemetryBeacon />
             <SubNavbar />
             {children}
         </>

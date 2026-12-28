@@ -70,9 +70,9 @@
             <h2>1. البيانات التي نجمعها</h2>
             <p>نحن نجمع البيانات التالية لتقديم خدماتنا وتطويرها:</p>
             <ul>
-                <li><strong>بيانات الحساب:</strong> الاسم، البريد الإلكتروني، ومعلومات تسجيل الدخول التي يتم إدارتها بشكل آمن عبر خدمة AWS Cognito.</li>
-                <li><strong>بيانات الاستبيانات والمقاييس:</strong> الأسئلة، الإجابات، والتقارير النفسية أو الإحصائية التي يتم إنشاؤها عبر منصة استبيان.</li>
-                <li><strong>بيانات تقنية:</strong> عنوان الـ IP، نوع الجهاز، ونظام التشغيل لتحسين أداء التطبيق.</li>
+                <li><strong>بيانات الحساب:</strong> الاسم، البريد الإلكتروني، ومعرّف المستخدم ومعلومات تسجيل الدخول التي يتم إدارتها بشكل آمن عبر خدمة AWS Cognito (بالإضافة إلى البريد الإلكتروني للمختبرين المدعوين طوعاً في برامج الاختبار المغلق للتطبيق).</li>
+                <li><strong>بيانات الاستبيانات والمقاييس:</strong> الأسئلة، الإجابات، والملاحظات، والتقارير النفسية أو الإحصائية التي يتم إنشاؤها عبر منصة استبيان.</li>
+                <li><strong>بيانات التفاعل مع التطبيق والبيانات التقنية:</strong> نوع المنصة أو وضع التشغيل (تطبيق أندرويد أو متصفح الويب)، تواريخ الجلسات النشطة، والتفاعلات الأساسية داخل التطبيق (مثل فتح التطبيق أو إكمال استبيان أو إنشاء مقياس) لتحسين الأداء وضمان جودة الخدمة. لا نقوم بجمع المعرّفات الإعلانية للجهاز (Advertising ID) أو المعرّفات المادية للأجهزة.</li>
             </ul>
 
             <h2>2. كيف نستخدم بياناتك</h2>
@@ -95,7 +95,7 @@
                 <li>يرجى إرسال رسالة إلكترونية إلى البريد الإلكتروني الخاص بالدعم الفني: <a href="mailto:khaled.rashwan.rashed@gmail.com">khaled.rashwan.rashed@gmail.com</a></li>
                 <li>يجب أن يتم إرسال الطلب من نفس البريد الإلكتروني المسجل به حسابك في المنصة، مع كتابة موضوع الرسالة "طلب حذف الحساب والبيانات".</li>
                 <li>سوف يقوم فريق الدعم الفني بمراجعة طلبك وتأكيد عملية الحذف بالكامل في غضون 7 أيام عمل.</li>
-                <li><strong>البيانات التي سيتم حذفها:</strong> عند تأكيد طلب الحذف، سيتم إزالة ملفك الشخصي بالكامل من خدمة الهوية AWS Cognito بشكل نهائي، بالإضافة إلى مسح كافة الاستبيانات والتقارير النفسية وإجابات الاستبيانات الخاصة بك من قواعد البيانات (DynamoDB) بشكل كامل ولا يمكن استرجاعها.</li>
+                <li><strong>البيانات التي سيتم حذفها:</strong> عند تأكيد طلب الحذف، سيتم إزالة ملفك الشخصي بالكامل من خدمة الهوية AWS Cognito بشكل نهائي، بالإضافة إلى مسح كافة الاستبيانات والتقارير النفسية وإجابات الاستبيانات وسجلات التفاعل أو الاختبار المرتبطة بحسابك من قواعد البيانات (DynamoDB) بشكل كامل ولا يمكن استرجاعها.</li>
             </ul>
         </section>
 
@@ -109,9 +109,9 @@
             <h2>1. Information We Collect</h2>
             <p>We collect the following information to provide and improve our services:</p>
             <ul>
-                <li><strong>Account Information:</strong> Name, email address, and authentication credentials securely managed via AWS Cognito.</li>
-                <li><strong>Surveys and Scales Data:</strong> Questions, responses, and psychological or statistical reports generated within the Estebian platform.</li>
-                <li><strong>Technical Data:</strong> IP address, device type, and operating system to optimize application performance.</li>
+                <li><strong>Account Information:</strong> Name, email address, user ID, and authentication credentials securely managed via AWS Cognito (as well as email addresses of testers voluntarily invited to closed app testing tracks).</li>
+                <li><strong>Surveys and Scales Data:</strong> Questions, responses, feedback notes, and psychological or statistical reports generated within the Estebian platform.</li>
+                <li><strong>App Interactions and Technical Data:</strong> Launch platform mode (Android app vs. web browser), active session dates, and core first-party in-app interactions (such as opening the app, submitting a survey, or creating scales/reports) used strictly for app functionality, quality assurance, and performance optimization. We do not collect device hardware identifiers or Android Advertising IDs.</li>
             </ul>
 
             <h2>2. How We Use Your Information</h2>
@@ -134,7 +134,7 @@
                 <li>Please send an email request directly to our support team at: <a href="mailto:khaled.rashwan.rashed@gmail.com">khaled.rashwan.rashed@gmail.com</a></li>
                 <li>The request must be sent from your registered email address with the subject line "Account and Data Deletion Request".</li>
                 <li>Our technical support team will process and complete your deletion request within 7 business days.</li>
-                <li><strong>Data Deleted:</strong> Upon confirming your deletion request, your authentication profile will be permanently removed from AWS Cognito, and all your custom surveys, psychological/statistical reports, and responses will be permanently and irreversibly purged from our databases (DynamoDB).</li>
+                <li><strong>Data Deleted:</strong> Upon confirming your deletion request, your authentication profile will be permanently removed from AWS Cognito, and all your custom surveys, psychological/statistical reports, responses, and any associated app-interaction or closed-testing records will be permanently and irreversibly purged from our databases (DynamoDB).</li>
             </ul>
         </section>
     </div>

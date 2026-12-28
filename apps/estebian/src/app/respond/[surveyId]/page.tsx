@@ -3,8 +3,10 @@
 import { useState, useEffect } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
+import { getCurrentUser } from 'aws-amplify/auth';
 import { Survey, Scale, SurveyResponse, Statement, ScaleOption } from '@/lib/types';
 import { getPublishedSurveyById, getScaleById, saveResponse, generateId } from '@/lib/storage';
+import { captureTesterTokenFromUrl, recordClientSurveySubmitted } from '@/lib/play-store-tracker';
 
 type Step = 'intro' | 'demographics' | 'scales' | 'complete';
 
@@ -38,6 +40,7 @@ export default function RespondPage() {
 
     useEffect(() => {
         if (typeof window !== 'undefined') {
+            captureTesterTokenFromUrl();
             const standalone =
                 window.matchMedia('(display-mode: standalone)').matches ||
                 document.referrer.includes('android-app://');
@@ -46,8 +49,9 @@ export default function RespondPage() {
             setIsAndroidBrowser(!standalone && android);
             if (!standalone && android && surveyId) {
                 const fallback = encodeURIComponent(window.location.href);
+                const querySuffix = window.location.search || '';
                 setAndroidIntentUrl(
-                    `intent://www.estebian.njaz.org/respond/${encodeURIComponent(surveyId)}#Intent;scheme=https;package=org.njaz.estebian;S.browser_fallback_url=${fallback};end`
+                    `intent://www.estebian.njaz.org/respond/${encodeURIComponent(surveyId)}${querySuffix}#Intent;scheme=https;package=org.njaz.estebian;S.browser_fallback_url=${fallback};end`
                 );
             }
         }
@@ -200,6 +204,23 @@ export default function RespondPage() {
             };
 
             await saveResponse(response);
+
+            // Non-blocking first-party telemetry for Closed Testers / signed-in users
+            getCurrentUser()
+                .then((u) =>
+                    recordClientSurveySubmitted({
+                        surveyId,
+                        userId: u.userId || u.username,
+                        userEmail: u.signInDetails?.loginId || null,
+                    })
+                )
+                .catch(() =>
+                    recordClientSurveySubmitted({
+                        surveyId,
+                    })
+                )
+                .catch(() => {});
+
             setStep('complete');
         } catch (error) {
             console.error('Error submitting response:', error);

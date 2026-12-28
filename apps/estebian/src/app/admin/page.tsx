@@ -9,33 +9,77 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { SharedHeader, SharedFooter, FuturisticPanel } from '@njaz/ui-components';
 import { useLanguage, LanguageSwitcher } from '@/components/LanguageContext';
-import { getSurveys, getScales, getResponses, getReports } from '@/lib/storage';
-import { Scale, Survey, SurveyResponse, Report } from '@/lib/types';
+import { getResponses, getReports } from '@/lib/storage';
+import { SurveyResponse } from '@/lib/types';
+import {
+    AdminReportRecord,
+    AdminScaleRecord,
+    AdminSurveyRecord,
+    UserEstebianActivityProfile,
+    fetchAdminSystemSnapshot,
+    toggleEstebianAccessGroup,
+} from '@/lib/admin-analytics';
+import { UsersActivityTab } from '@/components/admin/UsersActivityTab';
+import { PlayStoreTab } from '@/components/admin/PlayStoreTab';
+import {
+    PLAY_STORE_CONSTANTS,
+    PlayLaunchConfig,
+    PlayTesterRecord,
+    TesterTrack,
+    UserAppTelemetryRecord,
+    createPlayTester,
+    deletePlayTester,
+    loadPlayStoreWorkspace,
+    savePlayLaunchConfig,
+    seedPlaybookRoster,
+    updatePlayTester,
+} from '@/lib/play-store-tracker';
 
 const client = generateClient<Schema>();
+
+type AdminTab = 'users' | 'play_store' | 'surveys' | 'scales' | 'responses' | 'reports';
 
 export default function AdminPage() {
     const { t, language, direction } = useLanguage();
     const router = useRouter();
-    
+
     // Auth & Loading
     const [user, setUser] = useState<any>(null);
     const [isLoading, setIsLoading] = useState(true);
-    const [activeTab, setActiveTab] = useState<'surveys' | 'scales' | 'responses' | 'reports'>('surveys');
-    
+    const [isRefreshing, setIsRefreshing] = useState(false);
+    const [activeTab, setActiveTab] = useState<AdminTab>('users');
+
     // Data States
-    const [surveys, setSurveys] = useState<Survey[]>([]);
-    const [scales, setScales] = useState<Scale[]>([]);
+    const [userProfiles, setUserProfiles] = useState<UserEstebianActivityProfile[]>([]);
+    const [usersError, setUsersError] = useState<string | null>(null);
+    const [togglingUsername, setTogglingUsername] = useState<string | null>(null);
+
+    const [surveys, setSurveys] = useState<AdminSurveyRecord[]>([]);
+    const [scales, setScales] = useState<AdminScaleRecord[]>([]);
     const [selectedSurveyId, setSelectedSurveyId] = useState<string>('');
     const [responses, setResponses] = useState<SurveyResponse[]>([]);
-    const [reports, setReports] = useState<Report[]>([]);
-    
+    const [reports, setReports] = useState<AdminReportRecord[]>([]);
+
+    // Play Store & Closed Testers States
+    const [playTesters, setPlayTesters] = useState<PlayTesterRecord[]>([]);
+    const [userTelemetry, setUserTelemetry] = useState<UserAppTelemetryRecord[]>([]);
+    const [playStorageMode, setPlayStorageMode] = useState<'cloud' | 'local_preview'>('local_preview');
+    const [playConfig, setPlayConfig] = useState<PlayLaunchConfig>({
+        id: 'PLAY_LAUNCH_CONFIG',
+        testingStartDate: new Date().toISOString().slice(0, 10),
+        targetDemoSurveyId: PLAY_STORE_CONSTANTS.DEFAULT_DEMO_SURVEY_ID,
+        releaseVersion: PLAY_STORE_CONSTANTS.DEFAULT_RELEASE,
+        packageName: PLAY_STORE_CONSTANTS.PACKAGE_NAME,
+    });
+
     // Stat Counters
     const [stats, setStats] = useState({
+        totalUsers: 0,
+        activeEstebianUsers: 0,
         surveys: 0,
         scales: 0,
         responses: 0,
-        reports: 0
+        reports: 0,
     });
 
     // Operations states
@@ -60,7 +104,7 @@ export default function AdminPage() {
             setUser(currentUser);
             await loadAllData();
         } catch (err) {
-            console.error("Unauthenticated access to Admin:", err);
+            console.error('Unauthenticated access to Admin:', err);
             router.push('/');
         } finally {
             setIsLoading(false);
@@ -68,38 +112,46 @@ export default function AdminPage() {
     }
 
     async function loadAllData() {
+        setIsRefreshing(true);
         try {
-            const fetchedSurveys = await getSurveys();
-            const fetchedScales = await getScales();
-            const fetchedReports = await getReports('');
-            
-            setSurveys(fetchedSurveys);
-            setScales(fetchedScales);
-            setReports(fetchedReports);
+            const [snapshot, playWorkspace] = await Promise.all([
+                fetchAdminSystemSnapshot(),
+                loadPlayStoreWorkspace(),
+            ]);
 
-            if (fetchedSurveys.length > 0) {
-                setSelectedSurveyId(fetchedSurveys[0].id);
-            }
+            setUserProfiles(snapshot.userProfiles);
+            setUsersError(snapshot.usersError);
+            setSurveys(snapshot.surveys);
+            setScales(snapshot.scales);
+            setReports(snapshot.reports);
 
-            // Calculate total response count
-            let totalResponses = 0;
-            const surveyResponsesMap = await Promise.all(
-                fetchedSurveys.map(async (s) => {
-                    const resList = await getResponses(s.id);
-                    return resList.length;
-                })
-            );
-            totalResponses = surveyResponsesMap.reduce((acc, count) => acc + count, 0);
+            setPlayTesters(playWorkspace.testers);
+            setUserTelemetry(playWorkspace.userTelemetry);
+            setPlayConfig(playWorkspace.config);
+            setPlayStorageMode(playWorkspace.storageMode);
+
+            setSelectedSurveyId((prev) => {
+                if (prev && snapshot.surveys.some((s) => s.id === prev)) return prev;
+                return snapshot.surveys.length > 0 ? snapshot.surveys[0].id : '';
+            });
+
+            const activeEstebianCount = snapshot.userProfiles.filter(
+                (p) => p.counts.totalArtifacts > 0
+            ).length;
 
             setStats({
-                surveys: fetchedSurveys.length,
-                scales: fetchedScales.length,
-                responses: totalResponses,
-                reports: fetchedReports.length
+                totalUsers: snapshot.users.length,
+                activeEstebianUsers: activeEstebianCount,
+                surveys: snapshot.surveys.length,
+                scales: snapshot.scales.length,
+                responses: snapshot.responses.length,
+                reports: snapshot.reports.length,
             });
         } catch (err) {
-            console.error("Error loading admin data:", err);
+            console.error('Error loading admin data:', err);
             showStatus(t('Failed to load system data', 'فشل تحميل بيانات النظام'), 'error');
+        } finally {
+            setIsRefreshing(false);
         }
     }
 
@@ -108,24 +160,129 @@ export default function AdminPage() {
             const resList = await getResponses(surveyId);
             setResponses(resList);
         } catch (err) {
-            console.error("Error loading responses:", err);
+            console.error('Error loading responses:', err);
         }
     }
 
-    function showStatus(text: string, type: 'success' | 'error') {
+    function showStatus(text: string, type: 'success' | 'error' = 'success') {
         setStatusMessage({ text, type });
         setTimeout(() => {
             setStatusMessage(null);
         }, 5000);
     }
 
+    async function handleAddPlayTester(input: {
+        name: string;
+        email: string;
+        track: TesterTrack;
+        addedToPlayConsole: boolean;
+        feedbackNotes?: string;
+    }) {
+        try {
+            await createPlayTester(input, playStorageMode);
+            const ws = await loadPlayStoreWorkspace();
+            setPlayTesters(ws.testers);
+            showStatus(t('Tester added to roster', 'تمت إضافة المختبر إلى القائمة'), 'success');
+        } catch (err: any) {
+            showStatus(err?.message || t('Failed to add tester', 'فشل إضافة المختبر'), 'error');
+        }
+    }
+
+    async function handleUpdatePlayTester(
+        id: string,
+        updates: Partial<
+            Pick<
+                PlayTesterRecord,
+                | 'name'
+                | 'email'
+                | 'track'
+                | 'addedToPlayConsole'
+                | 'manualInstallVerified'
+                | 'feedbackNotes'
+            >
+        >
+    ) {
+        try {
+            await updatePlayTester(id, updates, playStorageMode);
+            const ws = await loadPlayStoreWorkspace();
+            setPlayTesters(ws.testers);
+            showStatus(t('Tester updated', 'تم تحديث بيانات المختبر'), 'success');
+        } catch (err: any) {
+            showStatus(err?.message || t('Failed to update tester', 'فشل تحديث المختبر'), 'error');
+        }
+    }
+
+    async function handleDeletePlayTester(id: string) {
+        if (!confirm(t('Remove this tester from the Closed Testers list?', 'حذف هذا المختبر من قائمة الاختبار المغلق؟'))) {
+            return;
+        }
+        try {
+            await deletePlayTester(id, playStorageMode);
+            const ws = await loadPlayStoreWorkspace();
+            setPlayTesters(ws.testers);
+            showStatus(t('Tester removed', 'تم حذف المختبر'), 'success');
+        } catch (err: any) {
+            showStatus(err?.message || t('Failed to remove tester', 'فشل حذف المختبر'), 'error');
+        }
+    }
+
+    async function handleSeedPlaybookRoster() {
+        try {
+            const count = await seedPlaybookRoster(playTesters, playStorageMode);
+            const ws = await loadPlayStoreWorkspace();
+            setPlayTesters(ws.testers);
+            showStatus(
+                t(`Imported ${count} testers from launch playbook`, `تم استيراد ${count} مختبرين من خطة الإطلاق`),
+                'success'
+            );
+        } catch (err: any) {
+            showStatus(err?.message || t('Failed to import roster', 'فشل استيراد القائمة'), 'error');
+        }
+    }
+
+    async function handleSavePlayConfig(nextConfig: PlayLaunchConfig) {
+        setPlayConfig(nextConfig);
+        try {
+            await savePlayLaunchConfig(nextConfig, playStorageMode);
+            showStatus(t('Play Store launch config saved', 'تم حفظ إعدادات الاختبار'), 'success');
+        } catch (err: any) {
+            showStatus(err?.message || t('Failed to save launch config', 'فشل حفظ الإعدادات'), 'error');
+        }
+    }
+
+    async function handleToggleEstebianGroup(username: string, currentlyHasGroup: boolean) {
+        setTogglingUsername(username);
+        try {
+            await toggleEstebianAccessGroup(username, currentlyHasGroup);
+            showStatus(
+                currentlyHasGroup
+                    ? t('Removed estebian-access group', 'تم إلغاء صلاحية estebian-access')
+                    : t('Granted estebian-access group', 'تم منح صلاحية estebian-access'),
+                'success'
+            );
+            await loadAllData();
+        } catch (err: any) {
+            console.error('Group toggle error:', err);
+            showStatus(
+                err?.message || t('Failed to update user group', 'فشل تحديث مجموعة المستخدم'),
+                'error'
+            );
+        } finally {
+            setTogglingUsername(null);
+        }
+    }
+
     // CRUDL Actions
 
     async function handleDeleteSurvey(surveyId: string) {
-        if (!confirm(t(
-            'Are you sure you want to delete this survey? This will perform a CASCADING delete: ALL responses, reports, and generated Word files in S3 will be permanently deleted!',
-            'هل أنت متأكد من حذف هذا الاستبيان؟ سيؤدي ذلك لحذف تعاقبي كامل: سيتم حذف جميع الاستجابات والتقارير وملفات Word في S3 نهائياً!'
-        ))) {
+        if (
+            !confirm(
+                t(
+                    'Are you sure you want to delete this survey? This will perform a CASCADING delete: ALL responses, reports, and generated Word files in S3 will be permanently deleted!',
+                    'هل أنت متأكد من حذف هذا الاستبيان؟ سيؤدي ذلك لحذف تعاقبي كامل: سيتم حذف جميع الاستجابات والتقارير وملفات Word في S3 نهائياً!'
+                )
+            )
+        ) {
             return;
         }
 
@@ -164,7 +321,7 @@ export default function AdminPage() {
 
             // 3. Delete the survey itself
             await client.models.EstebianSurvey.delete({ id: surveyId });
-            
+
             showStatus(
                 t(
                     `Survey deleted successfully along with ${deletedResponsesCount} responses and ${deletedReportsCount} reports (S3 files cleaned).`,
@@ -174,7 +331,7 @@ export default function AdminPage() {
             );
             await loadAllData();
         } catch (err: any) {
-            console.error("Cascading delete survey error:", err);
+            console.error('Cascading delete survey error:', err);
             showStatus(err.message || t('Failed to delete survey', 'فشل حذف الاستبيان'), 'error');
         } finally {
             setIsActionLoading(null);
@@ -192,7 +349,7 @@ export default function AdminPage() {
             showStatus(t('Scale deleted successfully', 'تم حذف المقياس بنجاح'), 'success');
             await loadAllData();
         } catch (err: any) {
-            console.error("Delete scale error:", err);
+            console.error('Delete scale error:', err);
             showStatus(err.message || t('Failed to delete scale', 'فشل حذف المقياس'), 'error');
         } finally {
             setIsActionLoading(null);
@@ -213,7 +370,7 @@ export default function AdminPage() {
             }
             await loadAllData();
         } catch (err: any) {
-            console.error("Delete response error:", err);
+            console.error('Delete response error:', err);
             showStatus(err.message || t('Failed to delete response', 'فشل حذف الاستجابة'), 'error');
         } finally {
             setIsActionLoading(null);
@@ -221,7 +378,14 @@ export default function AdminPage() {
     }
 
     async function handlePurgeResponses(surveyId: string) {
-        if (!confirm(t('CRITICAL ACTION: Are you sure you want to delete ALL responses for this survey? This action is irreversible.', 'إجراء حرج: هل أنت متأكد من حذف جميع استجابات هذا الاستبيان؟ لا يمكن التراجع عن هذا الإجراء.'))) {
+        if (
+            !confirm(
+                t(
+                    'CRITICAL ACTION: Are you sure you want to delete ALL responses for this survey? This action is irreversible.',
+                    'إجراء حرج: هل أنت متأكد من حذف جميع استجابات هذا الاستبيان؟ لا يمكن التراجع عن هذا الإجراء.'
+                )
+            )
+        ) {
             return;
         }
 
@@ -239,7 +403,7 @@ export default function AdminPage() {
             await loadResponsesForSurvey(surveyId);
             await loadAllData();
         } catch (err: any) {
-            console.error("Purge responses error:", err);
+            console.error('Purge responses error:', err);
             showStatus(err.message || t('Failed to purge responses', 'فشل تفريغ الاستجابات'), 'error');
         } finally {
             setIsActionLoading(null);
@@ -247,7 +411,14 @@ export default function AdminPage() {
     }
 
     async function handleDeleteReport(reportId: string, s3Key?: string) {
-        if (!confirm(t('Are you sure you want to delete this report and its associated S3 file?', 'هل أنت متأكد من حذف هذا التقرير وملفه المرتبط في S3؟'))) {
+        if (
+            !confirm(
+                t(
+                    'Are you sure you want to delete this report and its associated S3 file?',
+                    'هل أنت متأكد من حذف هذا التقرير وملفه المرتبط في S3؟'
+                )
+            )
+        ) {
             return;
         }
 
@@ -259,7 +430,7 @@ export default function AdminPage() {
                     await remove({ path: s3Key });
                     console.log(`Deleted S3 object at path: ${s3Key}`);
                 } catch (s3Err) {
-                    console.warn("Failed to delete S3 file, proceeding to delete DB record:", s3Err);
+                    console.warn('Failed to delete S3 file, proceeding to delete DB record:', s3Err);
                 }
             }
 
@@ -268,7 +439,7 @@ export default function AdminPage() {
             showStatus(t('Report record and S3 file deleted successfully', 'تم حذف التقرير وملفه بنجاح'), 'success');
             await loadAllData();
         } catch (err: any) {
-            console.error("Delete report error:", err);
+            console.error('Delete report error:', err);
             showStatus(err.message || t('Failed to delete report', 'فشل حذف التقرير'), 'error');
         } finally {
             setIsActionLoading(null);
@@ -281,12 +452,12 @@ export default function AdminPage() {
                 path: s3Key,
                 options: {
                     validateObjectExistence: false,
-                    expiresIn: 3600
-                }
+                    expiresIn: 3600,
+                },
             });
             window.open(result.url.toString(), '_blank');
         } catch (err) {
-            console.error("Error signing S3 download URL:", err);
+            console.error('Error signing S3 download URL:', err);
             showStatus(t('Failed to sign download link', 'فشل إنشاء رابط التحميل'), 'error');
         }
     }
@@ -319,50 +490,131 @@ export default function AdminPage() {
                                 {t('Admin Control Center', 'مركز تحكم الإدارة')}
                             </h1>
                             <p className="text-slate-400">
-                                {t('Manage DB records, purge test data, and cleanup report files.', 'أدر سجلات قواعد البيانات، وأفرغ بيانات الفحص، ونظف ملفات التقارير.')}
+                                {t(
+                                    'Track Estebian user activity across Njaz, manage DB records, and clean up report files.',
+                                    'تتبع نشاط مستخدمي استبيان عبر منصة إنجاز، وأدر سجلات البيانات وملفات التقارير.'
+                                )}
                             </p>
                         </div>
-                        <Link href="/" className="futuristic-btn-secondary px-6 py-2">
-                            {t('Back to Dashboard', 'العودة للوحة الرئيسة')}
-                        </Link>
+                        <div className="flex items-center gap-3">
+                            <button
+                                type="button"
+                                onClick={() => loadAllData()}
+                                disabled={isRefreshing}
+                                className="px-4 py-2 rounded-xl bg-slate-900/80 border border-cyan-500/30 hover:border-cyan-400 text-cyan-300 hover:text-white text-sm font-semibold transition-all disabled:opacity-50"
+                            >
+                                {isRefreshing
+                                    ? t('Refreshing...', 'جاري التحديث...')
+                                    : `↻ ${t('Refresh', 'تحديث')}`}
+                            </button>
+                            <Link href="/" className="futuristic-btn px-5 py-2 text-sm">
+                                {t('Back to Dashboard', 'العودة للوحة الرئيسة')}
+                            </Link>
+                        </div>
                     </div>
 
                     {/* Stats Dashboard */}
-                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-                        <FuturisticPanel glowColor="cyan" size="sm">
-                            <div className="text-center">
-                                <p className="text-sm text-slate-400">{t('Surveys', 'الاستبيانات')}</p>
-                                <p className="text-3xl font-extrabold text-white mt-1">{stats.surveys}</p>
-                            </div>
-                        </FuturisticPanel>
-                        <FuturisticPanel glowColor="purple" size="sm">
-                            <div className="text-center">
-                                <p className="text-sm text-slate-400">{t('Scales', 'المقاييس')}</p>
-                                <p className="text-3xl font-extrabold text-white mt-1">{stats.scales}</p>
-                            </div>
-                        </FuturisticPanel>
-                        <FuturisticPanel glowColor="green" size="sm">
-                            <div className="text-center">
-                                <p className="text-sm text-slate-400">{t('Responses', 'الاستجابات')}</p>
-                                <p className="text-3xl font-extrabold text-white mt-1">{stats.responses}</p>
-                            </div>
-                        </FuturisticPanel>
-                        <FuturisticPanel glowColor="gold" size="sm">
-                            <div className="text-center">
-                                <p className="text-sm text-slate-400">{t('Reports & Files', 'التقارير والملفات')}</p>
-                                <p className="text-3xl font-extrabold text-white mt-1">{stats.reports}</p>
-                            </div>
-                        </FuturisticPanel>
+                    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 mb-8">
+                        <button
+                            type="button"
+                            onClick={() => setActiveTab('users')}
+                            className="text-start"
+                        >
+                            <FuturisticPanel glowColor="green" size="sm">
+                                <div className="text-center">
+                                    <p className="text-sm text-slate-400">
+                                        {t('Estebian Users', 'نشطو استبيان')}
+                                    </p>
+                                    <p className="text-3xl font-extrabold text-emerald-400 mt-1 tabular-nums">
+                                        {stats.activeEstebianUsers}
+                                        {stats.totalUsers > 0 && (
+                                            <span className="text-sm font-normal text-slate-400">
+                                                {' '}
+                                                / {stats.totalUsers}
+                                            </span>
+                                        )}
+                                    </p>
+                                </div>
+                            </FuturisticPanel>
+                        </button>
+
+                        <button
+                            type="button"
+                            onClick={() => setActiveTab('surveys')}
+                            className="text-start"
+                        >
+                            <FuturisticPanel glowColor="cyan" size="sm">
+                                <div className="text-center">
+                                    <p className="text-sm text-slate-400">{t('Surveys', 'الاستبيانات')}</p>
+                                    <p className="text-3xl font-extrabold text-white mt-1 tabular-nums">
+                                        {stats.surveys}
+                                    </p>
+                                </div>
+                            </FuturisticPanel>
+                        </button>
+
+                        <button
+                            type="button"
+                            onClick={() => setActiveTab('scales')}
+                            className="text-start"
+                        >
+                            <FuturisticPanel glowColor="purple" size="sm">
+                                <div className="text-center">
+                                    <p className="text-sm text-slate-400">{t('Scales', 'المقاييس')}</p>
+                                    <p className="text-3xl font-extrabold text-white mt-1 tabular-nums">
+                                        {stats.scales}
+                                    </p>
+                                </div>
+                            </FuturisticPanel>
+                        </button>
+
+                        <button
+                            type="button"
+                            onClick={() => setActiveTab('responses')}
+                            className="text-start"
+                        >
+                            <FuturisticPanel glowColor="green" size="sm">
+                                <div className="text-center">
+                                    <p className="text-sm text-slate-400">{t('Responses', 'الاستجابات')}</p>
+                                    <p className="text-3xl font-extrabold text-white mt-1 tabular-nums">
+                                        {stats.responses}
+                                    </p>
+                                </div>
+                            </FuturisticPanel>
+                        </button>
+
+                        <button
+                            type="button"
+                            onClick={() => setActiveTab('reports')}
+                            className="text-start col-span-2 md:col-span-1"
+                        >
+                            <FuturisticPanel glowColor="gold" size="sm">
+                                <div className="text-center">
+                                    <p className="text-sm text-slate-400">
+                                        {t('Reports & Files', 'التقارير والملفات')}
+                                    </p>
+                                    <p className="text-3xl font-extrabold text-white mt-1 tabular-nums">
+                                        {stats.reports}
+                                    </p>
+                                </div>
+                            </FuturisticPanel>
+                        </button>
                     </div>
 
                     {/* Action Toast Notifications */}
                     {statusMessage && (
-                        <div className={`p-4 rounded-xl border mb-6 animate-fade-in flex items-center gap-3 ${
-                            statusMessage.type === 'success' 
-                                ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400' 
-                                : 'bg-rose-500/10 border-rose-500/30 text-rose-400'
-                        }`}>
-                            <div className={`w-2 h-2 rounded-full ${statusMessage.type === 'success' ? 'bg-emerald-400' : 'bg-rose-400'}`} />
+                        <div
+                            className={`p-4 rounded-xl border mb-6 animate-fade-in flex items-center gap-3 ${
+                                statusMessage.type === 'success'
+                                    ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'
+                                    : 'bg-rose-500/10 border-rose-500/30 text-rose-400'
+                            }`}
+                        >
+                            <div
+                                className={`w-2 h-2 rounded-full ${
+                                    statusMessage.type === 'success' ? 'bg-emerald-400' : 'bg-rose-400'
+                                }`}
+                            />
                             <span className="text-sm font-medium">{statusMessage.text}</span>
                         </div>
                     )}
@@ -371,6 +623,42 @@ export default function AdminPage() {
                     <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
                         {/* Tab Selector Sidebar */}
                         <div className="lg:col-span-1 space-y-3">
+                            <button
+                                onClick={() => setActiveTab('users')}
+                                className={`w-full text-start px-5 py-4 rounded-xl border font-bold transition-all flex items-center justify-between ${
+                                    activeTab === 'users'
+                                        ? 'bg-gradient-to-r from-cyan-500/20 to-emerald-500/20 border-cyan-500 text-white shadow-lg shadow-cyan-500/10'
+                                        : 'bg-slate-800/30 border-slate-700/50 text-slate-400 hover:border-slate-600 hover:text-slate-200'
+                                }`}
+                            >
+                                <span>👤 {t('Users & Activity', 'المستخدمون والنشاط')}</span>
+                                <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/25 tabular-nums">
+                                    {stats.activeEstebianUsers}/{stats.totalUsers}
+                                </span>
+                            </button>
+
+                            <button
+                                onClick={() => setActiveTab('play_store')}
+                                className={`w-full text-start px-5 py-4 rounded-xl border font-bold transition-all flex items-center justify-between ${
+                                    activeTab === 'play_store'
+                                        ? 'bg-gradient-to-r from-emerald-500/20 to-cyan-500/20 border-emerald-400 text-white shadow-lg shadow-emerald-500/10'
+                                        : 'bg-slate-800/30 border-slate-700/50 text-slate-400 hover:border-slate-600 hover:text-slate-200'
+                                }`}
+                            >
+                                <span>🤖 {t('Android Play Store', 'متجر Google Play')}</span>
+                                <span className="text-xs px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-500/25 tabular-nums">
+                                    {
+                                        playTesters.filter(
+                                            (pt) =>
+                                                pt.track === 'android_closed' &&
+                                                (pt.platformsSeen?.includes('android_twa') ||
+                                                    pt.manualInstallVerified)
+                                        ).length
+                                    }
+                                    /12
+                                </span>
+                            </button>
+
                             <button
                                 onClick={() => setActiveTab('surveys')}
                                 className={`w-full text-start px-5 py-4 rounded-xl border font-bold transition-all ${
@@ -381,6 +669,7 @@ export default function AdminPage() {
                             >
                                 📝 {t('Surveys Table', 'جدول الاستبيانات')}
                             </button>
+
                             <button
                                 onClick={() => setActiveTab('scales')}
                                 className={`w-full text-start px-5 py-4 rounded-xl border font-bold transition-all ${
@@ -391,6 +680,7 @@ export default function AdminPage() {
                             >
                                 📏 {t('Scales Table', 'جدول المقاييس')}
                             </button>
+
                             <button
                                 onClick={() => setActiveTab('responses')}
                                 className={`w-full text-start px-5 py-4 rounded-xl border font-bold transition-all ${
@@ -401,6 +691,7 @@ export default function AdminPage() {
                             >
                                 👥 {t('Participations (Responses)', 'المشاركات (الاستجابات)')}
                             </button>
+
                             <button
                                 onClick={() => setActiveTab('reports')}
                                 className={`w-full text-start px-5 py-4 rounded-xl border font-bold transition-all ${
@@ -416,41 +707,92 @@ export default function AdminPage() {
                         {/* Content Panel */}
                         <div className="lg:col-span-3">
                             <FuturisticPanel glowColor="cyan" size="lg">
-                                <div className="p-6">
+                                <div className="p-2 md:p-4">
+                                    {/* --- 0. USERS & ACTIVITY TAB --- */}
+                                    {activeTab === 'users' && (
+                                        <UsersActivityTab
+                                            profiles={userProfiles}
+                                            usersError={usersError}
+                                            language={language}
+                                            t={t}
+                                            onToggleEstebianGroup={handleToggleEstebianGroup}
+                                            onDownloadReport={handleDownloadReportFile}
+                                            togglingUsername={togglingUsername}
+                                        />
+                                    )}
+
+                                    {/* --- 0.5 ANDROID PLAY STORE & CLOSED TESTERS TAB --- */}
+                                    {activeTab === 'play_store' && (
+                                        <PlayStoreTab
+                                            testers={playTesters}
+                                            userTelemetry={userTelemetry}
+                                            config={playConfig}
+                                            storageMode={playStorageMode}
+                                            userProfiles={userProfiles}
+                                            surveys={surveys}
+                                            language={language}
+                                            t={t}
+                                            onAddTester={handleAddPlayTester}
+                                            onUpdateTester={handleUpdatePlayTester}
+                                            onDeleteTester={handleDeletePlayTester}
+                                            onSeedRoster={handleSeedPlaybookRoster}
+                                            onSaveConfig={handleSavePlayConfig}
+                                            onToast={showStatus}
+                                        />
+                                    )}
+
                                     {/* --- 1. SURVEYS TAB --- */}
                                     {activeTab === 'surveys' && (
                                         <div>
                                             <h2 className="text-xl font-bold text-white mb-6 border-b border-slate-700/50 pb-3 flex items-center gap-2">
                                                 <span>📝</span> {t('Manage Surveys', 'إدارة الاستبيانات')}
                                             </h2>
-                                            
+
                                             {surveys.length === 0 ? (
-                                                <p className="text-slate-500 text-center py-8">{t('No surveys available.', 'لا توجد استبيانات متوفرة.')}</p>
+                                                <p className="text-slate-500 text-center py-8">
+                                                    {t('No surveys available.', 'لا توجد استبيانات متوفرة.')}
+                                                </p>
                                             ) : (
                                                 <div className="overflow-x-auto">
                                                     <table className="w-full text-sm text-slate-300">
                                                         <thead>
                                                             <tr className="border-b border-slate-700/80 text-slate-400 text-start">
                                                                 <th className="py-3 px-4 text-start">{t('Title', 'العنوان')}</th>
-                                                                <th className="py-3 px-4 text-start">{t('Language', 'اللغة')}</th>
-                                                                <th className="py-3 px-4 text-start">{t('Scale Count', 'عدد المقاييس')}</th>
+                                                                <th className="py-3 px-4 text-start">{t('Owner', 'المالك')}</th>
+                                                                <th className="py-3 px-4 text-start">{t('Scales', 'المقاييس')}</th>
+                                                                <th className="py-3 px-4 text-start">{t('Responses', 'الاستجابات')}</th>
                                                                 <th className="py-3 px-4 text-start">{t('Status', 'الحالة')}</th>
                                                                 <th className="py-3 px-4 text-center">{t('Actions', 'الإجراءات')}</th>
                                                             </tr>
                                                         </thead>
                                                         <tbody>
                                                             {surveys.map((s) => (
-                                                                <tr key={s.id} className="border-b border-slate-800/50 hover:bg-slate-800/20 transition-colors">
-                                                                    <td className="py-4 px-4 font-semibold text-white">{s.title}</td>
-                                                                    <td className="py-4 px-4 uppercase">{s.language || 'ar'}</td>
-                                                                    <td className="py-4 px-4">{s.scaleIds?.length || 0}</td>
+                                                                <tr
+                                                                    key={s.id}
+                                                                    className="border-b border-slate-800/50 hover:bg-slate-800/20 transition-colors"
+                                                                >
+                                                                    <td className="py-4 px-4 font-semibold text-white">
+                                                                        <div>{s.title}</div>
+                                                                        <div className="text-[11px] text-slate-500 uppercase">
+                                                                            {s.language || 'ar'}
+                                                                        </div>
+                                                                    </td>
+                                                                    <td className="py-4 px-4 text-xs text-slate-300 max-w-[180px] truncate" title={s.ownerEmail}>
+                                                                        {s.ownerEmail || '—'}
+                                                                    </td>
+                                                                    <td className="py-4 px-4 tabular-nums">{s.scaleIds?.length || 0}</td>
+                                                                    <td className="py-4 px-4 tabular-nums">{s.responseCount}</td>
                                                                     <td className="py-4 px-4">
-                                                                        <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${
-                                                                            s.isPublished 
-                                                                                ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' 
-                                                                                : 'bg-amber-500/10 text-amber-400 border border-amber-500/20'
-                                                                        }`}>
-                                                                            {s.isPublished ? t('Published', 'منشور') : t('Draft', 'مسودة')}
+                                                                        <span
+                                                                            className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${
+                                                                                s.isPublished
+                                                                                    ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
+                                                                                    : 'bg-amber-500/10 text-amber-400 border border-amber-500/20'
+                                                                            }`}
+                                                                        >
+                                                                            {s.isPublished
+                                                                                ? t('Published', 'منشور')
+                                                                                : t('Draft', 'مسودة')}
                                                                         </span>
                                                                     </td>
                                                                     <td className="py-4 px-4 text-center">
@@ -459,7 +801,9 @@ export default function AdminPage() {
                                                                             disabled={isActionLoading === `survey-${s.id}`}
                                                                             className="px-3 py-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 hover:border-rose-500/50 text-rose-400 text-xs font-bold transition-all disabled:opacity-50"
                                                                         >
-                                                                            {isActionLoading === `survey-${s.id}` ? t('Deleting...', 'جاري الحذف...') : t('Delete', 'حذف')}
+                                                                            {isActionLoading === `survey-${s.id}`
+                                                                                ? t('Deleting...', 'جاري الحذف...')
+                                                                                : t('Delete', 'حذف')}
                                                                         </button>
                                                                     </td>
                                                                 </tr>
@@ -477,16 +821,18 @@ export default function AdminPage() {
                                             <h2 className="text-xl font-bold text-white mb-6 border-b border-slate-700/50 pb-3 flex items-center gap-2">
                                                 <span>📏</span> {t('Manage Scales', 'إدارة المقاييس')}
                                             </h2>
-                                            
+
                                             {scales.length === 0 ? (
-                                                <p className="text-slate-500 text-center py-8">{t('No scales available.', 'لا توجد مقاييس متوفرة.')}</p>
+                                                <p className="text-slate-500 text-center py-8">
+                                                    {t('No scales available.', 'لا توجد مقاييس متوفرة.')}
+                                                </p>
                                             ) : (
                                                 <div className="overflow-x-auto">
                                                     <table className="w-full text-sm text-slate-300">
                                                         <thead>
                                                             <tr className="border-b border-slate-700/80 text-slate-400 text-start">
                                                                 <th className="py-3 px-4 text-start">{t('Title', 'العنوان')}</th>
-                                                                <th className="py-3 px-4 text-start">{t('Language', 'اللغة')}</th>
+                                                                <th className="py-3 px-4 text-start">{t('Owner', 'المالك')}</th>
                                                                 <th className="py-3 px-4 text-start">{t('Dimensions', 'الأبعاد')}</th>
                                                                 <th className="py-3 px-4 text-start">{t('Statements', 'العبارات')}</th>
                                                                 <th className="py-3 px-4 text-center">{t('Actions', 'الإجراءات')}</th>
@@ -494,18 +840,30 @@ export default function AdminPage() {
                                                         </thead>
                                                         <tbody>
                                                             {scales.map((sc) => (
-                                                                <tr key={sc.id} className="border-b border-slate-800/50 hover:bg-slate-800/20 transition-colors">
-                                                                    <td className="py-4 px-4 font-semibold text-white">{sc.title}</td>
-                                                                    <td className="py-4 px-4 uppercase">{sc.language || 'ar'}</td>
-                                                                    <td className="py-4 px-4">{sc.dimensions?.length || 0}</td>
-                                                                    <td className="py-4 px-4">{sc.statements?.length || 0}</td>
+                                                                <tr
+                                                                    key={sc.id}
+                                                                    className="border-b border-slate-800/50 hover:bg-slate-800/20 transition-colors"
+                                                                >
+                                                                    <td className="py-4 px-4 font-semibold text-white">
+                                                                        <div>{sc.title}</div>
+                                                                        <div className="text-[11px] text-slate-500 uppercase">
+                                                                            {sc.language || 'ar'}
+                                                                        </div>
+                                                                    </td>
+                                                                    <td className="py-4 px-4 text-xs text-slate-300 max-w-[180px] truncate" title={sc.ownerEmail}>
+                                                                        {sc.ownerEmail || '—'}
+                                                                    </td>
+                                                                    <td className="py-4 px-4 tabular-nums">{sc.dimensions?.length || 0}</td>
+                                                                    <td className="py-4 px-4 tabular-nums">{sc.statements?.length || 0}</td>
                                                                     <td className="py-4 px-4 text-center">
                                                                         <button
                                                                             onClick={() => handleDeleteScale(sc.id)}
                                                                             disabled={isActionLoading === `scale-${sc.id}`}
                                                                             className="px-3 py-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 hover:border-rose-500/50 text-rose-400 text-xs font-bold transition-all disabled:opacity-50"
                                                                         >
-                                                                            {isActionLoading === `scale-${sc.id}` ? t('Deleting...', 'جاري الحذف...') : t('Delete', 'حذف')}
+                                                                            {isActionLoading === `scale-${sc.id}`
+                                                                                ? t('Deleting...', 'جاري الحذف...')
+                                                                                : t('Delete', 'حذف')}
                                                                         </button>
                                                                     </td>
                                                                 </tr>
@@ -535,25 +893,34 @@ export default function AdminPage() {
                                                         onChange={(e) => setSelectedSurveyId(e.target.value)}
                                                         className="w-full bg-slate-900 border border-slate-700 text-white rounded-lg px-3 py-2 text-sm focus:border-cyan-500 outline-none"
                                                     >
-                                                        {surveys.map(s => (
-                                                            <option key={s.id} value={s.id}>{s.title}</option>
+                                                        {surveys.map((s) => (
+                                                            <option key={s.id} value={s.id}>
+                                                                {s.title}
+                                                            </option>
                                                         ))}
                                                     </select>
                                                 </div>
-                                                
+
                                                 {responses.length > 0 && (
                                                     <button
                                                         onClick={() => handlePurgeResponses(selectedSurveyId)}
                                                         disabled={isActionLoading === `purge-responses-${selectedSurveyId}`}
                                                         className="w-full md:w-auto px-5 py-2.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 hover:border-rose-500/60 text-rose-400 text-xs font-black uppercase tracking-wider transition-all disabled:opacity-50"
                                                     >
-                                                        {isActionLoading === `purge-responses-${selectedSurveyId}` ? t('Purging...', 'جاري التفريغ...') : t('Purge All Responses', 'تفريغ جميع الاستجابات')}
+                                                        {isActionLoading === `purge-responses-${selectedSurveyId}`
+                                                            ? t('Purging...', 'جاري التفريغ...')
+                                                            : t('Purge All Responses', 'تفريغ جميع الاستجابات')}
                                                     </button>
                                                 )}
                                             </div>
 
                                             {responses.length === 0 ? (
-                                                <p className="text-slate-500 text-center py-8">{t('No responses found for this survey.', 'لا توجد استجابات متوفرة لهذا الاستبيان.')}</p>
+                                                <p className="text-slate-500 text-center py-8">
+                                                    {t(
+                                                        'No responses found for this survey.',
+                                                        'لا توجد استجابات متوفرة لهذا الاستبيان.'
+                                                    )}
+                                                </p>
                                             ) : (
                                                 <div className="overflow-x-auto">
                                                     <table className="w-full text-sm text-slate-300">
@@ -567,9 +934,18 @@ export default function AdminPage() {
                                                         </thead>
                                                         <tbody>
                                                             {responses.map((r) => (
-                                                                <tr key={r.id} className="border-b border-slate-800/50 hover:bg-slate-800/20 transition-colors">
-                                                                    <td className="py-4 px-4 font-mono text-xs text-slate-400">{r.id.substring(0, 8)}...</td>
-                                                                    <td className="py-4 px-4 text-slate-400">{new Date(r.submittedAt || (r as any).createdAt || '').toLocaleString(language === 'ar' ? 'ar-EG' : 'en-US')}</td>
+                                                                <tr
+                                                                    key={r.id}
+                                                                    className="border-b border-slate-800/50 hover:bg-slate-800/20 transition-colors"
+                                                                >
+                                                                    <td className="py-4 px-4 font-mono text-xs text-slate-400">
+                                                                        {r.id.substring(0, 8)}...
+                                                                    </td>
+                                                                    <td className="py-4 px-4 text-slate-400">
+                                                                        {new Date(
+                                                                            r.submittedAt || (r as any).createdAt || ''
+                                                                        ).toLocaleString(language === 'ar' ? 'ar-EG' : 'en-US')}
+                                                                    </td>
                                                                     <td className="py-4 px-4 max-w-[240px] truncate text-xs text-slate-400">
                                                                         {JSON.stringify(r.demographics || {})}
                                                                     </td>
@@ -579,7 +955,9 @@ export default function AdminPage() {
                                                                             disabled={isActionLoading === `response-${r.id}`}
                                                                             className="px-3 py-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 hover:border-rose-500/50 text-rose-400 text-xs font-bold transition-all disabled:opacity-50"
                                                                         >
-                                                                            {isActionLoading === `response-${r.id}` ? t('Deleting...', 'جاري الحذف...') : t('Delete', 'حذف')}
+                                                                            {isActionLoading === `response-${r.id}`
+                                                                                ? t('Deleting...', 'جاري الحذف...')
+                                                                                : t('Delete', 'حذف')}
                                                                         </button>
                                                                     </td>
                                                                 </tr>
@@ -597,15 +975,18 @@ export default function AdminPage() {
                                             <h2 className="text-xl font-bold text-white mb-6 border-b border-slate-700/50 pb-3 flex items-center gap-2">
                                                 <span>📂</span> {t('Manage Reports & S3 Files', 'إدارة التقارير وملفات S3')}
                                             </h2>
-                                            
+
                                             {reports.length === 0 ? (
-                                                <p className="text-slate-500 text-center py-8">{t('No reports generated yet.', 'لم يتم إنشاء تقارير بعد.')}</p>
+                                                <p className="text-slate-500 text-center py-8">
+                                                    {t('No reports generated yet.', 'لم يتم إنشاء تقارير بعد.')}
+                                                </p>
                                             ) : (
                                                 <div className="overflow-x-auto">
                                                     <table className="w-full text-sm text-slate-300">
                                                         <thead>
                                                             <tr className="border-b border-slate-700/80 text-slate-400 text-start">
                                                                 <th className="py-3 px-4 text-start">{t('Report ID', 'معرف التقرير')}</th>
+                                                                <th className="py-3 px-4 text-start">{t('Owner', 'المالك')}</th>
                                                                 <th className="py-3 px-4 text-start">{t('Type', 'النوع')}</th>
                                                                 <th className="py-3 px-4 text-start">{t('Status', 'الحالة')}</th>
                                                                 <th className="py-3 px-4 text-start">{t('S3 Key (File Path)', 'مسار ملف S3')}</th>
@@ -614,39 +995,69 @@ export default function AdminPage() {
                                                         </thead>
                                                         <tbody>
                                                             {reports.map((rp) => (
-                                                                <tr key={rp.id} className="border-b border-slate-800/50 hover:bg-slate-800/20 transition-colors">
-                                                                    <td className="py-4 px-4 font-mono text-xs text-slate-400">{rp.id.substring(0, 8)}...</td>
+                                                                <tr
+                                                                    key={rp.id}
+                                                                    className="border-b border-slate-800/50 hover:bg-slate-800/20 transition-colors"
+                                                                >
+                                                                    <td className="py-4 px-4 font-mono text-xs text-slate-400">
+                                                                        {rp.id.substring(0, 8)}...
+                                                                    </td>
+                                                                    <td className="py-4 px-4 text-xs text-slate-300 max-w-[180px] truncate" title={rp.ownerEmail}>
+                                                                        {rp.ownerEmail || '—'}
+                                                                    </td>
                                                                     <td className="py-4 px-4 capitalize">{rp.type}</td>
                                                                     <td className="py-4 px-4">
-                                                                        <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${
-                                                                            rp.status === 'completed' 
-                                                                                ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' 
-                                                                                : rp.status?.includes('failed')
-                                                                                ? 'bg-rose-500/10 text-rose-400 border border-rose-500/20'
-                                                                                : 'bg-amber-500/10 text-amber-400 border border-amber-500/20'
-                                                                        }`}>
+                                                                        <span
+                                                                            className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${
+                                                                                rp.status === 'completed'
+                                                                                    ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
+                                                                                    : rp.status?.includes('failed')
+                                                                                    ? 'bg-rose-500/10 text-rose-400 border border-rose-500/20'
+                                                                                    : 'bg-amber-500/10 text-amber-400 border border-amber-500/20'
+                                                                            }`}
+                                                                        >
                                                                             {rp.status}
                                                                         </span>
                                                                     </td>
-                                                                    <td className="py-4 px-4 max-w-[200px] truncate font-mono text-xs text-slate-400" title={rp.pdfS3Key || ''}>
-                                                                        {rp.pdfS3Key || t('No File (Failed/Pending)', 'لا يوجد ملف (فشل/معلق)')}
+                                                                    <td
+                                                                        className="py-4 px-4 max-w-[180px] truncate font-mono text-xs text-slate-400"
+                                                                        title={rp.pdfS3Key || ''}
+                                                                    >
+                                                                        {rp.pdfS3Key ||
+                                                                            t(
+                                                                                'No File (Failed/Pending)',
+                                                                                'لا يوجد ملف (فشل/معلق)'
+                                                                            )}
                                                                     </td>
                                                                     <td className="py-4 px-4">
                                                                         <div className="flex gap-2 justify-center">
                                                                             {rp.pdfS3Key && (
                                                                                 <button
-                                                                                    onClick={() => handleDownloadReportFile(rp.pdfS3Key!)}
+                                                                                    onClick={() =>
+                                                                                        handleDownloadReportFile(
+                                                                                            rp.pdfS3Key!
+                                                                                        )
+                                                                                    }
                                                                                     className="px-2.5 py-1.5 rounded-lg bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/30 hover:border-cyan-500/50 text-cyan-400 text-xs font-bold transition-all"
                                                                                 >
                                                                                     ⬇️ {t('Get', 'تحميل')}
                                                                                 </button>
                                                                             )}
                                                                             <button
-                                                                                onClick={() => handleDeleteReport(rp.id, rp.pdfS3Key)}
-                                                                                disabled={isActionLoading === `report-${rp.id}`}
+                                                                                onClick={() =>
+                                                                                    handleDeleteReport(
+                                                                                        rp.id,
+                                                                                        rp.pdfS3Key
+                                                                                    )
+                                                                                }
+                                                                                disabled={
+                                                                                    isActionLoading === `report-${rp.id}`
+                                                                                }
                                                                                 className="px-2.5 py-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 hover:border-rose-500/50 text-rose-400 text-xs font-bold transition-all disabled:opacity-50"
                                                                             >
-                                                                                {isActionLoading === `report-${rp.id}` ? t('Deleting...', 'جاري...') : t('Delete', 'حذف')}
+                                                                                {isActionLoading === `report-${rp.id}`
+                                                                                    ? t('Deleting...', 'جاري...')
+                                                                                    : t('Delete', 'حذف')}
                                                                             </button>
                                                                         </div>
                                                                     </td>
