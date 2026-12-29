@@ -16,6 +16,48 @@ import { useLanguage, LanguageSwitcher } from '@/components/LanguageContext';
 
 type AuthMode = 'signin' | 'signup' | 'confirm' | 'forgot' | 'reset';
 
+interface PasswordRule {
+    id: string;
+    met: boolean;
+    labelEn: string;
+    labelAr: string;
+}
+
+function getPasswordRules(pw: string): PasswordRule[] {
+    return [
+        {
+            id: 'length',
+            met: pw.length >= 8,
+            labelEn: 'At least 8 characters',
+            labelAr: '8 أحرف على الأقل',
+        },
+        {
+            id: 'upper',
+            met: /[A-Z]/.test(pw),
+            labelEn: 'One uppercase English letter (A–Z)',
+            labelAr: 'حرف إنجليزي كبير (A-Z)',
+        },
+        {
+            id: 'lower',
+            met: /[a-z]/.test(pw),
+            labelEn: 'One lowercase English letter (a–z)',
+            labelAr: 'حرف إنجليزي صغير (a-z)',
+        },
+        {
+            id: 'number',
+            met: /[0-9]/.test(pw),
+            labelEn: 'One number (0–9)',
+            labelAr: 'رقم واحد على الأقل (0-9)',
+        },
+        {
+            id: 'symbol',
+            met: /[^A-Za-z0-9\s]/.test(pw),
+            labelEn: 'One special symbol (e.g. @ # ! $ %)',
+            labelAr: 'رمز خاص واحد (مثل @ # ! $ %)',
+        },
+    ];
+}
+
 function getSafeRedirectUrl(raw: string | null): string {
     if (!raw) return '/';
     try {
@@ -50,6 +92,7 @@ function EstebianLoginContent() {
     const [password, setPassword] = useState('');
     const [newPassword, setNewPassword] = useState('');
     const [code, setCode] = useState('');
+    const [showPassword, setShowPassword] = useState(false);
     const [error, setError] = useState('');
     const [info, setInfo] = useState('');
     const [isCheckingAuth, setIsCheckingAuth] = useState(true);
@@ -98,6 +141,24 @@ function EstebianLoginContent() {
         e.preventDefault();
         setError('');
         setInfo('');
+
+        if (mode === 'signup' || mode === 'reset') {
+            const targetPw = mode === 'signup' ? password : newPassword;
+            const unmet = getPasswordRules(targetPw).filter((r) => !r.met);
+            if (unmet.length > 0) {
+                const missingList = unmet
+                    .map((r) => `• ${t(r.labelEn, r.labelAr)}`)
+                    .join('\n');
+                setError(
+                    `${t(
+                        'Please complete all password requirements:',
+                        'يرجى استيفاء جميع شروط كلمة المرور التالية:'
+                    )}\n${missingList}`
+                );
+                return;
+            }
+        }
+
         setIsSubmitting(true);
 
         try {
@@ -215,7 +276,7 @@ function EstebianLoginContent() {
                 {/* Form Panel */}
                 <div className="rounded-2xl p-6 bg-slate-900/80 border border-cyan-500/20 backdrop-blur-xl shadow-2xl shadow-black/40">
                     {error && (
-                        <div className="mb-4 p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-300 text-sm">
+                        <div className="mb-4 p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-300 text-sm whitespace-pre-line">
                             {error}
                         </div>
                     )}
@@ -265,17 +326,52 @@ function EstebianLoginContent() {
                                         </button>
                                     )}
                                 </div>
-                                <input
-                                    type="password"
-                                    value={password}
-                                    onChange={(e) => setPassword(e.target.value)}
-                                    required
-                                    minLength={8}
-                                    autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
-                                    dir="ltr"
-                                    className="w-full px-4 py-3 rounded-xl bg-slate-950/80 border border-slate-700/80 text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400 focus:ring-2 focus:ring-cyan-500/20 transition-all"
-                                    placeholder={mode === 'signup' ? t('Min 8 characters', '8 أحرف على الأقل') : '••••••••'}
-                                />
+                                <div className="relative">
+                                    <input
+                                        type={showPassword ? 'text' : 'password'}
+                                        value={password}
+                                        onChange={(e) => setPassword(e.target.value)}
+                                        required
+                                        minLength={8}
+                                        autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
+                                        dir="ltr"
+                                        className="w-full ps-4 pe-11 py-3 rounded-xl bg-slate-950/80 border border-slate-700/80 text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400 focus:ring-2 focus:ring-cyan-500/20 transition-all"
+                                        placeholder={mode === 'signup' ? t('Create a strong password', 'أنشئ كلمة مرور قوية') : '••••••••'}
+                                    />
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowPassword((v) => !v)}
+                                        aria-label={showPassword ? t('Hide password', 'إخفاء كلمة المرور') : t('Show password', 'إظهار كلمة المرور')}
+                                        className="absolute inset-y-0 end-2.5 my-auto h-8 w-8 flex items-center justify-center rounded-lg text-slate-400 hover:text-cyan-300 hover:bg-slate-800/70 transition-colors"
+                                    >
+                                        <span className="material-symbols-outlined text-lg">
+                                            {showPassword ? 'visibility_off' : 'visibility'}
+                                        </span>
+                                    </button>
+                                </div>
+
+                                {mode === 'signup' && (
+                                    <div className="mt-2.5 p-3 rounded-xl bg-slate-950/70 border border-slate-800/90 space-y-1.5">
+                                        <p className="text-[11px] font-semibold text-slate-300 mb-1">
+                                            {t('Password requirements:', 'شروط كلمة المرور المطلوبة:')}
+                                        </p>
+                                        <ul className="space-y-1">
+                                            {getPasswordRules(password).map((rule) => (
+                                                <li
+                                                    key={rule.id}
+                                                    className={`flex items-center gap-2 text-xs transition-colors ${
+                                                        rule.met ? 'text-emerald-400' : 'text-slate-400'
+                                                    }`}
+                                                >
+                                                    <span className="material-symbols-outlined text-sm shrink-0">
+                                                        {rule.met ? 'check_circle' : 'radio_button_unchecked'}
+                                                    </span>
+                                                    <span>{t(rule.labelEn, rule.labelAr)}</span>
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    </div>
+                                )}
                             </div>
                         )}
 
@@ -303,17 +399,50 @@ function EstebianLoginContent() {
                                 <label className="block text-sm font-medium text-slate-300 mb-1.5">
                                     {t('New Password', 'كلمة المرور الجديدة')}
                                 </label>
-                                <input
-                                    type="password"
-                                    value={newPassword}
-                                    onChange={(e) => setNewPassword(e.target.value)}
-                                    required
-                                    minLength={8}
-                                    autoComplete="new-password"
-                                    dir="ltr"
-                                    className="w-full px-4 py-3 rounded-xl bg-slate-950/80 border border-slate-700/80 text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400 focus:ring-2 focus:ring-cyan-500/20 transition-all"
-                                    placeholder={t('Min 8 characters', '8 أحرف على الأقل')}
-                                />
+                                <div className="relative">
+                                    <input
+                                        type={showPassword ? 'text' : 'password'}
+                                        value={newPassword}
+                                        onChange={(e) => setNewPassword(e.target.value)}
+                                        required
+                                        minLength={8}
+                                        autoComplete="new-password"
+                                        dir="ltr"
+                                        className="w-full ps-4 pe-11 py-3 rounded-xl bg-slate-950/80 border border-slate-700/80 text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400 focus:ring-2 focus:ring-cyan-500/20 transition-all"
+                                        placeholder={t('Create a strong password', 'أنشئ كلمة مرور قوية')}
+                                    />
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowPassword((v) => !v)}
+                                        aria-label={showPassword ? t('Hide password', 'إخفاء كلمة المرور') : t('Show password', 'إظهار كلمة المرور')}
+                                        className="absolute inset-y-0 end-2.5 my-auto h-8 w-8 flex items-center justify-center rounded-lg text-slate-400 hover:text-cyan-300 hover:bg-slate-800/70 transition-colors"
+                                    >
+                                        <span className="material-symbols-outlined text-lg">
+                                            {showPassword ? 'visibility_off' : 'visibility'}
+                                        </span>
+                                    </button>
+                                </div>
+
+                                <div className="mt-2.5 p-3 rounded-xl bg-slate-950/70 border border-slate-800/90 space-y-1.5">
+                                    <p className="text-[11px] font-semibold text-slate-300 mb-1">
+                                        {t('Password requirements:', 'شروط كلمة المرور المطلوبة:')}
+                                    </p>
+                                    <ul className="space-y-1">
+                                        {getPasswordRules(newPassword).map((rule) => (
+                                            <li
+                                                key={rule.id}
+                                                className={`flex items-center gap-2 text-xs transition-colors ${
+                                                    rule.met ? 'text-emerald-400' : 'text-slate-400'
+                                                }`}
+                                            >
+                                                <span className="material-symbols-outlined text-sm shrink-0">
+                                                    {rule.met ? 'check_circle' : 'radio_button_unchecked'}
+                                                </span>
+                                                <span>{t(rule.labelEn, rule.labelAr)}</span>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                </div>
                             </div>
                         )}
 
