@@ -326,7 +326,7 @@ function EstebianLoginContent() {
                                         </button>
                                     )}
                                 </div>
-                                <div className="relative">
+                                <div className="relative" dir="ltr">
                                     <input
                                         type={showPassword ? 'text' : 'password'}
                                         value={password}
@@ -335,14 +335,14 @@ function EstebianLoginContent() {
                                         minLength={8}
                                         autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
                                         dir="ltr"
-                                        className="w-full ps-4 pe-11 py-3 rounded-xl bg-slate-950/80 border border-slate-700/80 text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400 focus:ring-2 focus:ring-cyan-500/20 transition-all"
+                                        className="w-full pl-4 pr-11 py-3 rounded-xl bg-slate-950/80 border border-slate-700/80 text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400 focus:ring-2 focus:ring-cyan-500/20 transition-all"
                                         placeholder={mode === 'signup' ? t('Create a strong password', 'أنشئ كلمة مرور قوية') : '••••••••'}
                                     />
                                     <button
                                         type="button"
                                         onClick={() => setShowPassword((v) => !v)}
                                         aria-label={showPassword ? t('Hide password', 'إخفاء كلمة المرور') : t('Show password', 'إظهار كلمة المرور')}
-                                        className="absolute inset-y-0 end-2.5 my-auto h-8 w-8 flex items-center justify-center rounded-lg text-slate-400 hover:text-cyan-300 hover:bg-slate-800/70 transition-colors"
+                                        className="absolute inset-y-0 right-2.5 my-auto h-8 w-8 flex items-center justify-center rounded-lg text-slate-400 hover:text-cyan-300 hover:bg-slate-800/70 transition-colors"
                                     >
                                         <span className="material-symbols-outlined text-lg">
                                             {showPassword ? 'visibility_off' : 'visibility'}
@@ -399,7 +399,7 @@ function EstebianLoginContent() {
                                 <label className="block text-sm font-medium text-slate-300 mb-1.5">
                                     {t('New Password', 'كلمة المرور الجديدة')}
                                 </label>
-                                <div className="relative">
+                                <div className="relative" dir="ltr">
                                     <input
                                         type={showPassword ? 'text' : 'password'}
                                         value={newPassword}
@@ -408,14 +408,14 @@ function EstebianLoginContent() {
                                         minLength={8}
                                         autoComplete="new-password"
                                         dir="ltr"
-                                        className="w-full ps-4 pe-11 py-3 rounded-xl bg-slate-950/80 border border-slate-700/80 text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400 focus:ring-2 focus:ring-cyan-500/20 transition-all"
+                                        className="w-full pl-4 pr-11 py-3 rounded-xl bg-slate-950/80 border border-slate-700/80 text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400 focus:ring-2 focus:ring-cyan-500/20 transition-all"
                                         placeholder={t('Create a strong password', 'أنشئ كلمة مرور قوية')}
                                     />
                                     <button
                                         type="button"
                                         onClick={() => setShowPassword((v) => !v)}
                                         aria-label={showPassword ? t('Hide password', 'إخفاء كلمة المرور') : t('Show password', 'إظهار كلمة المرور')}
-                                        className="absolute inset-y-0 end-2.5 my-auto h-8 w-8 flex items-center justify-center rounded-lg text-slate-400 hover:text-cyan-300 hover:bg-slate-800/70 transition-colors"
+                                        className="absolute inset-y-0 right-2.5 my-auto h-8 w-8 flex items-center justify-center rounded-lg text-slate-400 hover:text-cyan-300 hover:bg-slate-800/70 transition-colors"
                                     >
                                         <span className="material-symbols-outlined text-lg">
                                             {showPassword ? 'visibility_off' : 'visibility'}
