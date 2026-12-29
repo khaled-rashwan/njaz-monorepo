@@ -100,6 +100,8 @@ const PLATFORM_LABELS: Record<ClientPlatform, { en: string; ar: string }> = {
     desktop_web: { en: 'Desktop Web', ar: 'متصفح كمبيوتر' },
 };
 
+const PLAY_SUBVIEW_STORAGE_KEY = 'estebian_play_subview';
+
 export function PlayStoreTab({
     testers,
     userTelemetry,
@@ -116,7 +118,32 @@ export function PlayStoreTab({
     onSaveConfig,
     onToast,
 }: PlayStoreTabProps) {
-    const [subView, setSubView] = useState<PlaySubView>('closed_testers');
+    const [subView, setSubViewState] = useState<PlaySubView>(() => {
+        if (typeof window !== 'undefined') {
+            try {
+                const saved = sessionStorage.getItem(PLAY_SUBVIEW_STORAGE_KEY) as PlaySubView | null;
+                if (saved && ['closed_testers', 'all_users_telemetry', 'play_forms'].includes(saved)) {
+                    return saved;
+                }
+            } catch {
+                // Ignore
+            }
+        }
+        return 'closed_testers';
+    });
+
+    const setSubView = (next: PlaySubView) => {
+        setSubViewState(next);
+        if (typeof window !== 'undefined') {
+            try {
+                sessionStorage.setItem(PLAY_SUBVIEW_STORAGE_KEY, next);
+            } catch {
+                // Ignore
+            }
+        }
+    };
+
+    const [showMobileTools, setShowMobileTools] = useState(false);
     const [filter, setFilter] = useState<TesterFilter>('all');
     const [search, setSearch] = useState('');
 
@@ -323,7 +350,7 @@ export function PlayStoreTab({
 
     const filteredTesters = useMemo(() => {
         const q = search.trim().toLowerCase();
-        return enrichedTesters.filter((item) => {
+        const list = enrichedTesters.filter((item) => {
             if (filter === 'verified_app' && !item.isInstallVerified) return false;
             if (filter === 'browser_only' && !item.isBrowserOnly) return false;
             if (
@@ -347,6 +374,26 @@ export function PlayStoreTab({
                 if (!hay.includes(q)) return false;
             }
             return true;
+        });
+
+        // Smart sort: Verified Android App first (most active days / most recent), then Browser Only, then Pending Android, then Web Reviewers
+        const rank = (e: EnrichedTester) => {
+            if (e.isInstallVerified && e.tester.track === 'android_closed') return 0;
+            if (e.isBrowserOnly) return 1;
+            if (e.tester.track === 'android_closed') return 2;
+            return 3;
+        };
+
+        return [...list].sort((a, b) => {
+            const rDiff = rank(a) - rank(b);
+            if (rDiff !== 0) return rDiff;
+            if (b.mergedTwaDates.length !== a.mergedTwaDates.length) {
+                return b.mergedTwaDates.length - a.mergedTwaDates.length;
+            }
+            if (a.lastSeenAt && b.lastSeenAt && a.lastSeenAt !== b.lastSeenAt) {
+                return b.lastSeenAt.localeCompare(a.lastSeenAt);
+            }
+            return a.tester.name.localeCompare(b.tester.name);
         });
     }, [enrichedTesters, filter, search]);
 
@@ -564,270 +611,300 @@ export function PlayStoreTab({
     }, [enrichedTesters]);
 
     return (
-        <div className="space-y-6">
-            {/* Top Banner: Package Metadata & Play Console Quick Links */}
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-700/60 pb-4">
-                <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                        <h2 className="text-xl font-bold text-white flex items-center gap-2">
-                            <span>🤖</span>
-                            <span>
-                                {t(
-                                    'Android Play Store & Closed Testing',
-                                    'متجر Google Play والاختبار المغلق'
-                                )}
-                            </span>
-                        </h2>
-                        <span className="px-2.5 py-0.5 rounded-full text-[11px] font-mono bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
-                            {config.packageName || PLAY_STORE_CONSTANTS.PACKAGE_NAME}
-                        </span>
-                        <span
-                            className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${
-                                storageMode === 'cloud'
-                                    ? 'bg-cyan-500/10 text-cyan-300 border-cyan-500/30'
-                                    : 'bg-amber-500/10 text-amber-300 border-amber-500/30'
-                            }`}
-                            title={
-                                storageMode === 'cloud'
-                                    ? t('Synced with AWS DynamoDB', 'متزامن مع قاعدة بيانات DynamoDB')
-                                    : t(
-                                          'Running in local preview until shared-backend schema is deployed to AWS',
-                                          'يعمل في وضع المعاينة المحلية حتى يتم نشر تحديث الباك إند إلى AWS'
-                                      )
-                            }
-                        >
-                            {storageMode === 'cloud'
-                                ? t('☁️ Cloud Synced', '☁️ متزامن سحابياً')
-                                : t('⚡ Local Preview (Deploy Backend to Sync)', '⚡ معاينة محلية (انشر الباك إند للمزامنة)')}
-                        </span>
+        <div className="space-y-4">
+            {/* Compact Mobile Summary Bar (Saves ~3 screens of scrolling on phones) */}
+            <div className="lg:hidden p-3.5 rounded-xl bg-slate-900/80 border border-emerald-500/25 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                        <span className="text-lg">🤖</span>
+                        <div className="min-w-0">
+                            <div className="flex items-center gap-1.5">
+                                <span className="text-sm font-bold text-white truncate">
+                                    {t('Google Play Closed Test', 'اختبار Google Play المغلق')}
+                                </span>
+                                <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 whitespace-nowrap">
+                                    {metrics.verifiedAndroidCount}/12
+                                </span>
+                            </div>
+                            <p className="text-[11px] text-slate-400">
+                                {t('Day', 'اليوم')} {metrics.clampedDays}/14 · {metrics.surveySubmittedTesters}{' '}
+                                {t('surveys', 'استبيانات')} · {metrics.androidRosterCount}{' '}
+                                {t('invited', 'مدعو')}
+                            </p>
+                        </div>
                     </div>
-                    <p className="text-xs text-slate-400 mt-1">
-                        {t(
-                            'Manage your Closed Testers list, verify who installed & opened the Android app, and track 14-day survey/scale activity.',
-                            'أدر قائمة المختبرين المغلقة، وتحقق ممن قام بتثبيت وفتح تطبيق أندرويد، وتابع نشاطهم خلال الـ 14 يوماً.'
-                        )}
-                    </p>
-                </div>
-
-                {/* External Play Console Shortcuts */}
-                <div className="flex flex-wrap items-center gap-2">
-                    <a
-                        href={PLAY_STORE_CONSTANTS.CONSOLE_DASHBOARD_URL}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 hover:border-cyan-400 text-xs font-semibold text-slate-200 hover:text-white transition-all"
-                    >
-                        ↗ {t('Play Dashboard', 'لوحة Play Console')}
-                    </a>
-                    <a
-                        href={PLAY_STORE_CONSTANTS.CLOSED_TRACK_URL}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 hover:border-emerald-400 text-xs font-semibold text-slate-200 hover:text-white transition-all"
-                    >
-                        ↗ {t('Closed Track', 'مسار الاختبار المغلق')}
-                    </a>
                     <button
                         type="button"
-                        onClick={() =>
-                            copyText(
-                                PLAY_STORE_CONSTANTS.OPT_IN_URL,
-                                t('Copied Tester Opt-In URL', 'تم نسخ رابط انضمام المختبرين')
-                            )
-                        }
-                        className="px-3 py-1.5 rounded-xl bg-cyan-500/10 border border-cyan-500/30 hover:border-cyan-400 text-xs font-bold text-cyan-300 hover:text-white transition-all"
+                        onClick={() => setShowMobileTools((v) => !v)}
+                        className="px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs font-bold text-cyan-300 shrink-0"
                     >
-                        🔗 {t('Copy Opt-In Link', 'نسخ رابط الانضمام')}
+                        {showMobileTools
+                            ? t('Hide Tools', 'إخفاء الأدوات')
+                            : `⚙️ ${t('Tools', 'الأدوات')}`}
                     </button>
                 </div>
+                <div className="h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                    <div
+                        className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-cyan-400 transition-all duration-500"
+                        style={{
+                            width: `${Math.min(100, Math.round((metrics.verifiedAndroidCount / 12) * 100))}%`,
+                        }}
+                    />
+                </div>
             </div>
 
-            {/* Google Play 12 Testers x 14 Days Readiness Strip */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
-                {/* 1. 12-Tester Progress */}
-                <div className="p-4 rounded-xl bg-slate-900/75 border border-emerald-500/25">
-                    <div className="flex items-center justify-between text-xs">
-                        <span className="text-emerald-300 font-semibold">
-                            {t('Verified Android Installs', 'مثبتو تطبيق أندرويد')}
-                        </span>
-                        <span className="font-mono text-slate-400">
-                            {t('Min: 12', 'الحد الأدنى: 12')}
-                        </span>
-                    </div>
-                    <div className="flex items-baseline gap-2 mt-1.5">
-                        <span className="text-3xl font-extrabold text-white tabular-nums">
-                            {metrics.verifiedAndroidCount}
-                        </span>
-                        <span className="text-sm text-slate-400">/ 12</span>
-                        <span className="ms-auto text-[11px] text-slate-400">
-                            {metrics.androidRosterCount} {t('invited', 'مدعو')}
-                        </span>
-                    </div>
-                    <div className="mt-2.5 h-2 rounded-full bg-slate-800 overflow-hidden">
-                        <div
-                            className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-cyan-400 transition-all duration-500"
-                            style={{
-                                width: `${Math.min(100, Math.round((metrics.verifiedAndroidCount / 12) * 100))}%`,
-                            }}
-                        />
-                    </div>
-                </div>
-
-                {/* 2. 14-Day Countdown */}
-                <div className="p-4 rounded-xl bg-slate-900/75 border border-cyan-500/25">
-                    <div className="flex items-center justify-between text-xs">
-                        <span className="text-cyan-300 font-semibold">
-                            {t('14-Day Testing Clock', 'عداد الـ 14 يوماً')}
-                        </span>
-                        <input
-                            type="date"
-                            value={config.testingStartDate}
-                            onChange={(e) =>
-                                onSaveConfig({
-                                    ...config,
-                                    testingStartDate: e.target.value,
-                                })
-                            }
-                            title={t('Closed Testing Day 1 Date', 'تاريخ بدء اليوم الأول للاختبار')}
-                            className="bg-slate-950 border border-slate-700 rounded px-1.5 py-0.5 text-[11px] text-slate-200 focus:border-cyan-400 focus:outline-none"
-                        />
-                    </div>
-                    <div className="flex items-baseline gap-2 mt-1.5">
-                        <span className="text-3xl font-extrabold text-white tabular-nums">
-                            {metrics.clampedDays}
-                        </span>
-                        <span className="text-sm text-slate-400">
-                            / 14 {t('days', 'يوم')}
-                        </span>
-                    </div>
-                    <p className="text-[11px] text-slate-400 mt-2">
-                        {t('Production eligible:', 'موعد التقديم للإنتاج:')}{' '}
-                        <strong className="text-cyan-300 font-mono">
-                            {metrics.productionTargetDate}
-                        </strong>
-                    </p>
-                </div>
-
-                {/* 3. Engagement & Survey Completion */}
-                <div className="p-4 rounded-xl bg-slate-900/75 border border-purple-500/25">
-                    <span className="text-xs text-purple-300 font-semibold">
-                        {t('Tester Engagement Depth', 'عمق تفاعل المختبرين')}
-                    </span>
-                    <div className="grid grid-cols-3 gap-2 mt-2 text-center">
-                        <div className="p-1.5 rounded-lg bg-slate-950/70 border border-slate-800">
-                            <p className="text-lg font-extrabold text-white tabular-nums">
-                                {metrics.surveySubmittedTesters}
-                            </p>
-                            <p className="text-[10px] text-slate-400">
-                                {t('Took Survey', 'أجاب استبيان')}
-                            </p>
-                        </div>
-                        <div className="p-1.5 rounded-lg bg-slate-950/70 border border-slate-800">
-                            <p className="text-lg font-extrabold text-emerald-300 tabular-nums">
-                                {metrics.multiDayTesters}
-                            </p>
-                            <p className="text-[10px] text-slate-400">
-                                {t('2+ Days', 'يومان فأكثر')}
-                            </p>
-                        </div>
-                        <div className="p-1.5 rounded-lg bg-slate-950/70 border border-slate-800">
-                            <p className="text-lg font-extrabold text-amber-300 tabular-nums">
-                                {metrics.feedbackCount}
-                            </p>
-                            <p className="text-[10px] text-slate-400">
-                                {t('Feedback', 'ملاحظات')}
-                            </p>
-                        </div>
-                    </div>
-                </div>
-
-                {/* 4. Target Demo Survey & Console CSV Export */}
-                <div className="p-4 rounded-xl bg-slate-900/75 border border-amber-500/25 flex flex-col justify-between">
+            {/* Desktop Header + Readiness Strip (and collapsible on Mobile via showMobileTools) */}
+            <div className={`${showMobileTools ? 'block' : 'hidden'} lg:block space-y-4`}>
+                {/* Top Banner: Package Metadata & Play Console Quick Links */}
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-slate-700/60 pb-3.5">
                     <div>
-                        <label className="block text-xs text-amber-300 font-semibold mb-1.5">
-                            {t('Demo Survey for Tester Invites', 'الاستبيان التجريبي لدعوات المختبرين')}
-                        </label>
-                        <select
-                            value={config.targetDemoSurveyId}
-                            onChange={(e) =>
-                                onSaveConfig({
-                                    ...config,
-                                    targetDemoSurveyId: e.target.value,
-                                })
-                            }
-                            className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:border-cyan-400 focus:outline-none"
-                        >
-                            <option value={PLAY_STORE_CONSTANTS.DEFAULT_DEMO_SURVEY_ID}>
-                                {t('Default Playbook Demo', 'الاستبيان التجريبي الافتراضي')} (5cc79dac...)
-                            </option>
-                            {publishedSurveys
-                                .filter(
-                                    (s) =>
-                                        s.id !==
-                                        PLAY_STORE_CONSTANTS.DEFAULT_DEMO_SURVEY_ID
-                                )
-                                .map((s) => (
-                                    <option key={s.id} value={s.id}>
-                                        {s.title}
-                                    </option>
-                                ))}
-                        </select>
+                        <div className="flex flex-wrap items-center gap-2">
+                            <h2 className="text-lg font-bold text-white flex items-center gap-2">
+                                <span>🤖</span>
+                                <span>
+                                    {t(
+                                        'Android Play Store & Closed Testing',
+                                        'متجر Google Play والاختبار المغلق'
+                                    )}
+                                </span>
+                            </h2>
+                            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-mono bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                                {config.packageName || PLAY_STORE_CONSTANTS.PACKAGE_NAME}
+                            </span>
+                            <span
+                                className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${
+                                    storageMode === 'cloud'
+                                        ? 'bg-cyan-500/10 text-cyan-300 border-cyan-500/30'
+                                        : 'bg-amber-500/10 text-amber-300 border-amber-500/30'
+                                }`}
+                            >
+                                {storageMode === 'cloud'
+                                    ? t('☁️ Cloud Synced', '☁️ متزامن سحابياً')
+                                    : t('⚡ Local Preview', '⚡ معاينة محلية')}
+                            </span>
+                        </div>
                     </div>
 
-                    <div className="flex items-center gap-1.5 mt-2.5">
+                    {/* External Play Console Shortcuts */}
+                    <div className="flex flex-wrap items-center gap-2">
+                        <a
+                            href={PLAY_STORE_CONSTANTS.CONSOLE_DASHBOARD_URL}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 hover:border-cyan-400 text-xs font-semibold text-slate-200 hover:text-white transition-all whitespace-nowrap"
+                        >
+                            ↗ {t('Play Dashboard', 'لوحة Play Console')}
+                        </a>
+                        <a
+                            href={PLAY_STORE_CONSTANTS.CLOSED_TRACK_URL}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 hover:border-emerald-400 text-xs font-semibold text-slate-200 hover:text-white transition-all whitespace-nowrap"
+                        >
+                            ↗ {t('Closed Track', 'مسار الاختبار المغلق')}
+                        </a>
                         <button
                             type="button"
-                            onClick={() => handleExportPlayConsoleCsv(false)}
-                            className="flex-1 px-2.5 py-1.5 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-200 text-[11px] font-bold transition-all"
+                            onClick={() =>
+                                copyText(
+                                    PLAY_STORE_CONSTANTS.OPT_IN_URL,
+                                    t('Copied Tester Opt-In URL', 'تم نسخ رابط انضمام المختبرين')
+                                )
+                            }
+                            className="px-3 py-1.5 rounded-xl bg-cyan-500/10 border border-cyan-500/30 hover:border-cyan-400 text-xs font-bold text-cyan-300 hover:text-white transition-all whitespace-nowrap"
                         >
-                            📋 {t('Copy Emails', 'نسخ الإيميلات')}
+                            🔗 {t('Copy Opt-In Link', 'نسخ رابط الانضمام')}
                         </button>
-                        <button
-                            type="button"
-                            onClick={() => handleExportPlayConsoleCsv(true)}
-                            className="px-2.5 py-1.5 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-700 text-slate-300 text-[11px] font-bold transition-all"
-                            title={t('Download CSV for Google Play Console', 'تحميل ملف CSV لـ Google Play Console')}
-                        >
-                            ⬇️ CSV
-                        </button>
+                    </div>
+                </div>
+
+                {/* Google Play 12 Testers x 14 Days Readiness Strip */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                    {/* 1. 12-Tester Progress */}
+                    <div className="p-3.5 rounded-xl bg-slate-900/75 border border-emerald-500/25">
+                        <div className="flex items-center justify-between text-xs">
+                            <span className="text-emerald-300 font-semibold">
+                                {t('Verified Android Installs', 'مثبتو تطبيق أندرويد')}
+                            </span>
+                            <span className="font-mono text-slate-400">
+                                {t('Min: 12', 'الأدنى: 12')}
+                            </span>
+                        </div>
+                        <div className="flex items-baseline gap-2 mt-1">
+                            <span className="text-2xl font-extrabold text-white tabular-nums">
+                                {metrics.verifiedAndroidCount}
+                            </span>
+                            <span className="text-xs text-slate-400">/ 12</span>
+                            <span className="ms-auto text-[11px] text-slate-400">
+                                {metrics.androidRosterCount} {t('invited', 'مدعو')}
+                            </span>
+                        </div>
+                        <div className="mt-2 h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                            <div
+                                className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-cyan-400 transition-all duration-500"
+                                style={{
+                                    width: `${Math.min(100, Math.round((metrics.verifiedAndroidCount / 12) * 100))}%`,
+                                }}
+                            />
+                        </div>
+                    </div>
+
+                    {/* 2. 14-Day Countdown */}
+                    <div className="p-3.5 rounded-xl bg-slate-900/75 border border-cyan-500/25">
+                        <div className="flex items-center justify-between text-xs gap-2">
+                            <span className="text-cyan-300 font-semibold whitespace-nowrap">
+                                {t('14-Day Clock', 'عداد الـ 14 يوم')}
+                            </span>
+                            <input
+                                type="date"
+                                value={config.testingStartDate}
+                                onChange={(e) =>
+                                    onSaveConfig({
+                                        ...config,
+                                        testingStartDate: e.target.value,
+                                    })
+                                }
+                                title={t('Closed Testing Day 1 Date', 'تاريخ بدء اليوم الأول للاختبار')}
+                                className="bg-slate-950 border border-slate-700 rounded px-1.5 py-0.5 text-[11px] text-slate-200 focus:border-cyan-400 focus:outline-none"
+                            />
+                        </div>
+                        <div className="flex items-baseline gap-2 mt-1">
+                            <span className="text-2xl font-extrabold text-white tabular-nums">
+                                {metrics.clampedDays}
+                            </span>
+                            <span className="text-xs text-slate-400">
+                                / 14 {t('days', 'يوم')}
+                            </span>
+                        </div>
+                        <p className="text-[11px] text-slate-400 mt-1">
+                            {t('Eligible:', 'للإنتاج:')}{' '}
+                            <strong className="text-cyan-300 font-mono">
+                                {metrics.productionTargetDate}
+                            </strong>
+                        </p>
+                    </div>
+
+                    {/* 3. Engagement & Survey Completion */}
+                    <div className="p-3.5 rounded-xl bg-slate-900/75 border border-purple-500/25">
+                        <span className="text-xs text-purple-300 font-semibold">
+                            {t('Engagement Depth', 'عمق التفاعل')}
+                        </span>
+                        <div className="grid grid-cols-3 gap-1.5 mt-1.5 text-center">
+                            <div className="p-1.5 rounded-lg bg-slate-950/70 border border-slate-800">
+                                <p className="text-base font-extrabold text-white tabular-nums">
+                                    {metrics.surveySubmittedTesters}
+                                </p>
+                                <p className="text-[10px] text-slate-400">
+                                    {t('Survey', 'استبيان')}
+                                </p>
+                            </div>
+                            <div className="p-1.5 rounded-lg bg-slate-950/70 border border-slate-800">
+                                <p className="text-base font-extrabold text-emerald-300 tabular-nums">
+                                    {metrics.multiDayTesters}
+                                </p>
+                                <p className="text-[10px] text-slate-400">
+                                    {t('2+ Days', 'يومان+')}
+                                </p>
+                            </div>
+                            <div className="p-1.5 rounded-lg bg-slate-950/70 border border-slate-800">
+                                <p className="text-base font-extrabold text-amber-300 tabular-nums">
+                                    {metrics.feedbackCount}
+                                </p>
+                                <p className="text-[10px] text-slate-400">
+                                    {t('Notes', 'ملاحظات')}
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* 4. Target Demo Survey & Console CSV Export */}
+                    <div className="p-3.5 rounded-xl bg-slate-900/75 border border-amber-500/25 flex flex-col justify-between gap-2">
+                        <div>
+                            <label className="block text-xs text-amber-300 font-semibold mb-1">
+                                {t('Demo Survey & Console Export', 'الاستبيان وتصدير Console')}
+                            </label>
+                            <select
+                                value={config.targetDemoSurveyId}
+                                onChange={(e) =>
+                                    onSaveConfig({
+                                        ...config,
+                                        targetDemoSurveyId: e.target.value,
+                                    })
+                                }
+                                className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-xs text-white focus:border-cyan-400 focus:outline-none"
+                            >
+                                <option value={PLAY_STORE_CONSTANTS.DEFAULT_DEMO_SURVEY_ID}>
+                                    {t('Default Playbook Demo', 'الاستبيان الافتراضي')} (5cc79dac...)
+                                </option>
+                                {publishedSurveys
+                                    .filter(
+                                        (s) =>
+                                            s.id !==
+                                            PLAY_STORE_CONSTANTS.DEFAULT_DEMO_SURVEY_ID
+                                    )
+                                    .map((s) => (
+                                        <option key={s.id} value={s.id}>
+                                            {s.title}
+                                        </option>
+                                    ))}
+                            </select>
+                        </div>
+
+                        <div className="flex items-center gap-1.5">
+                            <button
+                                type="button"
+                                onClick={() => handleExportPlayConsoleCsv(false)}
+                                className="flex-1 px-2 py-1 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-200 text-[11px] font-bold transition-all whitespace-nowrap"
+                            >
+                                📋 {t('Copy Emails', 'نسخ الإيميلات')}
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => handleExportPlayConsoleCsv(true)}
+                                className="px-2 py-1 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-700 text-slate-300 text-[11px] font-bold transition-all whitespace-nowrap"
+                                title={t('Download CSV for Google Play Console', 'تحميل ملف CSV لـ Google Play Console')}
+                            >
+                                ⬇️ CSV
+                            </button>
+                        </div>
                     </div>
                 </div>
             </div>
 
-            {/* Sub-View Switcher */}
-            <div className="flex flex-wrap items-center gap-2 border-b border-slate-800 pb-3">
+            {/* Sub-View Switcher (Single scrollable horizontal row) */}
+            <div className="flex items-center gap-2 overflow-x-auto border-b border-slate-800 pb-2.5">
                 <button
                     type="button"
                     onClick={() => setSubView('closed_testers')}
-                    className={`px-4 py-2 rounded-xl text-xs font-bold border transition-all ${
+                    className={`shrink-0 px-3.5 py-2 rounded-xl text-xs font-bold border transition-all whitespace-nowrap ${
                         subView === 'closed_testers'
                             ? 'bg-emerald-500/20 border-emerald-400 text-white'
                             : 'bg-slate-900/60 border-slate-800 text-slate-400 hover:text-white'
                     }`}
                 >
-                    🧪 {t('Closed Testers List', 'قائمة المختبرين المغلقة')} ({metrics.totalRoster})
+                    🧪 {t('Closed Testers', 'قائمة المختبرين')} ({metrics.totalRoster})
                 </button>
                 <button
                     type="button"
                     onClick={() => setSubView('all_users_telemetry')}
-                    className={`px-4 py-2 rounded-xl text-xs font-bold border transition-all ${
+                    className={`shrink-0 px-3.5 py-2 rounded-xl text-xs font-bold border transition-all whitespace-nowrap ${
                         subView === 'all_users_telemetry'
                             ? 'bg-cyan-500/20 border-cyan-400 text-white'
                             : 'bg-slate-900/60 border-slate-800 text-slate-400 hover:text-white'
                     }`}
                 >
-                    📱 {t('All Users App vs. Web Activity', 'نشاط التطبيق مقابل الويب لكل المستخدمين')}
+                    📱 {t('App vs. Web Users', 'التطبيق مقابل الويب')}
                 </button>
                 <button
                     type="button"
                     onClick={() => setSubView('play_forms')}
-                    className={`px-4 py-2 rounded-xl text-xs font-bold border transition-all ${
+                    className={`shrink-0 px-3.5 py-2 rounded-xl text-xs font-bold border transition-all whitespace-nowrap ${
                         subView === 'play_forms'
                             ? 'bg-purple-500/20 border-purple-400 text-white'
                             : 'bg-slate-900/60 border-slate-800 text-slate-400 hover:text-white'
                     }`}
                 >
-                    🛡️ {t('Data Safety & Day-15 Production Form', 'نماذج أمان البيانات وطلب الإنتاج')}
+                    🛡️ {t('Play Forms & Day-15', 'نماذج Play ويوم 15')}
                 </button>
             </div>
 
@@ -1007,18 +1084,25 @@ export function PlayStoreTab({
                             </form>
                         )}
 
-                        {/* Filter Chips */}
-                        <div className="flex flex-wrap gap-1.5 pt-1">
+                        {/* Filter Chips (single horizontal scrollable row on mobile) */}
+                        <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
                             {[
                                 {
                                     id: 'all' as TesterFilter,
-                                    label: t('All Testers', 'الكل'),
+                                    label: t('All', 'الكل'),
                                     count: metrics.totalRoster,
                                 },
                                 {
                                     id: 'verified_app' as TesterFilter,
-                                    label: `🤖 ${t('Downloaded & Opened App', 'ثبّت وفتح التطبيق')}`,
+                                    label: `🤖 ${t('Verified App', 'مثبّت التطبيق')}`,
                                     count: enrichedTesters.filter((e) => e.isInstallVerified).length,
+                                },
+                                {
+                                    id: 'pending' as TesterFilter,
+                                    label: `⏳ ${t('Pending', 'لم يفتح بعد')}`,
+                                    count: enrichedTesters.filter(
+                                        (e) => !e.isInstallVerified && !e.isBrowserOnly
+                                    ).length,
                                 },
                                 {
                                     id: 'browser_only' as TesterFilter,
@@ -1026,20 +1110,13 @@ export function PlayStoreTab({
                                     count: metrics.browserOnlyCount,
                                 },
                                 {
-                                    id: 'pending' as TesterFilter,
-                                    label: `⏳ ${t('Not Opened Yet', 'لم يفتح بعد')}`,
-                                    count: enrichedTesters.filter(
-                                        (e) => !e.isInstallVerified && !e.isBrowserOnly
-                                    ).length,
-                                },
-                                {
                                     id: 'submitted_survey' as TesterFilter,
-                                    label: `🗳️ ${t('Submitted Survey', 'أجاب استبيان')}`,
+                                    label: `🗳️ ${t('Survey', 'أجاب استبيان')}`,
                                     count: metrics.surveySubmittedTesters,
                                 },
                                 {
                                     id: 'has_feedback' as TesterFilter,
-                                    label: `💬 ${t('Logged Feedback', 'لديه ملاحظات')}`,
+                                    label: `💬 ${t('Notes', 'ملاحظات')}`,
                                     count: metrics.feedbackCount,
                                 },
                             ].map((chip) => (
@@ -1047,14 +1124,14 @@ export function PlayStoreTab({
                                     key={chip.id}
                                     type="button"
                                     onClick={() => setFilter(chip.id)}
-                                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition-all ${
+                                    className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition-all whitespace-nowrap ${
                                         filter === chip.id
                                             ? 'bg-cyan-500/20 border-cyan-400 text-white'
                                             : 'bg-slate-950/60 border-slate-800 text-slate-400 hover:text-slate-200'
                                     }`}
                                 >
                                     <span>{chip.label}</span>
-                                    <span className="px-1.5 py-0.2 rounded bg-slate-800 text-[10px] tabular-nums">
+                                    <span className="px-1.5 rounded bg-slate-800 text-[10px] tabular-nums">
                                         {chip.count}
                                     </span>
                                 </button>
@@ -1062,133 +1139,409 @@ export function PlayStoreTab({
                         </div>
                     </div>
 
-                    {/* Closed Testers Table */}
+                    {/* Closed Testers List: Mobile Cards (< md) + Spacious 4-Col Desktop Table (md+) */}
                     {filteredTesters.length === 0 ? (
-                        <div className="text-center py-12 bg-slate-900/30 rounded-xl border border-slate-800 text-slate-400 text-sm">
+                        <div className="text-center py-10 bg-slate-900/30 rounded-xl border border-slate-800 text-slate-400 text-sm">
                             {t('No testers match this filter.', 'لا يوجد مختبرون مطابقون لهذا الفلتر.')}
                         </div>
                     ) : (
-                        <div className="overflow-x-auto rounded-xl border border-slate-800">
-                            <table className="w-full text-sm text-slate-300">
-                                <thead>
-                                    <tr className="bg-slate-950/80 border-b border-slate-800 text-[11px] text-slate-400 uppercase">
-                                        <th className="py-3.5 px-3.5 text-start">
-                                            {t('Tester & Console', 'المختبر و Play Console')}
-                                        </th>
-                                        <th className="py-3.5 px-3.5 text-start">
-                                            {t('App Install Status', 'حالة تثبيت التطبيق')}
-                                        </th>
-                                        <th className="py-3.5 px-3.5 text-start">
-                                            {t('14-Day Retention', 'الاستمرارية (14 يوم)')}
-                                        </th>
-                                        <th className="py-3.5 px-3.5 text-start">
-                                            {t('Estebian Activity', 'نشاطه في استبيان')}
-                                        </th>
-                                        <th className="py-3.5 px-3.5 text-center">
-                                            {t('Invite & Manage', 'الدعوة والإدارة')}
-                                        </th>
-                                    </tr>
-                                </thead>
-                                <tbody className="divide-y divide-slate-800/60">
-                                    {filteredTesters.map((item) => {
-                                        const { tester, cognitoProfile } = item;
-                                        const isExpanded = expandedTesterId === tester.id;
+                        <>
+                            {/* MOBILE CARD LIST (< md) */}
+                            <div className="md:hidden space-y-2.5">
+                                {filteredTesters.map((item) => {
+                                    const { tester, cognitoProfile } = item;
+                                    const isExpanded = expandedTesterId === tester.id;
 
-                                        return (
-                                            <Fragment key={tester.id}>
-                                                <tr
-                                                    className={`transition-colors ${
-                                                        isExpanded
-                                                            ? 'bg-cyan-500/5'
-                                                            : 'hover:bg-slate-800/30'
+                                    return (
+                                        <div
+                                            key={tester.id}
+                                            className={`p-3.5 rounded-xl border transition-all space-y-2.5 ${
+                                                item.isInstallVerified
+                                                    ? 'bg-slate-900/80 border-emerald-500/25'
+                                                    : 'bg-slate-900/60 border-slate-800'
+                                            }`}
+                                        >
+                                            {/* Top row: Name + Status Pill */}
+                                            <div className="flex items-start justify-between gap-2">
+                                                <div className="min-w-0">
+                                                    <div className="font-bold text-white text-sm flex items-center gap-1.5">
+                                                        <span className="truncate">{tester.name}</span>
+                                                        {tester.track === 'web_reviewer' && (
+                                                            <span className="px-1.5 py-0.5 rounded text-[10px] bg-purple-500/15 text-purple-300 border border-purple-500/30 shrink-0">
+                                                                Web
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                    <div
+                                                        dir="ltr"
+                                                        className="text-[11px] text-slate-400 font-mono truncate text-start mt-0.5"
+                                                    >
+                                                        {tester.email}
+                                                    </div>
+                                                </div>
+
+                                                {item.isTwaAutoVerified ? (
+                                                    <span className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 whitespace-nowrap">
+                                                        🤖 {t('Verified', 'مثبّت')}
+                                                    </span>
+                                                ) : tester.manualInstallVerified ? (
+                                                    <span className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/10 text-emerald-200 border border-emerald-500/25 whitespace-nowrap">
+                                                        ✓ {t('Manual', 'يدوي')}
+                                                    </span>
+                                                ) : item.isBrowserOnly ? (
+                                                    <span className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 whitespace-nowrap">
+                                                        ⚠️ {t('Browser', 'متصفح')}
+                                                    </span>
+                                                ) : (
+                                                    <span className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] bg-slate-800 text-slate-400 border border-slate-700 whitespace-nowrap">
+                                                        ⏳ {t('Pending', 'بانتظار')}
+                                                    </span>
+                                                )}
+                                            </div>
+
+                                            {/* Compact Metrics Strip */}
+                                            <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                                                <span className="px-2 py-0.5 rounded-md bg-slate-950 border border-slate-800 text-white font-bold tabular-nums">
+                                                    {item.mergedTwaDates.length}d
+                                                </span>
+                                                <span
+                                                    className={`px-1.5 py-0.5 rounded text-[10px] font-bold border ${
+                                                        item.reachedDay1
+                                                            ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
+                                                            : 'bg-slate-950 border-slate-800 text-slate-600'
                                                     }`}
                                                 >
-                                                    {/* 1. Tester Identity + Play Console Check */}
-                                                    <td className="py-3.5 px-3.5">
-                                                        <div className="font-bold text-white flex items-center gap-1.5">
-                                                            <span>{tester.name}</span>
-                                                            {tester.track === 'web_reviewer' && (
-                                                                <span className="px-1.5 py-0.5 rounded text-[10px] bg-purple-500/15 text-purple-300 border border-purple-500/30">
-                                                                    Web/iOS
-                                                                </span>
-                                                            )}
-                                                        </div>
-                                                        <div
-                                                            dir="ltr"
-                                                            className="text-xs text-slate-400 font-mono truncate max-w-[210px] text-start"
-                                                            title={tester.email}
+                                                    D1
+                                                </span>
+                                                <span
+                                                    className={`px-1.5 py-0.5 rounded text-[10px] font-bold border ${
+                                                        item.reachedDay5
+                                                            ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
+                                                            : 'bg-slate-950 border-slate-800 text-slate-600'
+                                                    }`}
+                                                >
+                                                    D5
+                                                </span>
+                                                <span
+                                                    className={`px-1.5 py-0.5 rounded text-[10px] font-bold border ${
+                                                        item.reachedDay10
+                                                            ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
+                                                            : 'bg-slate-950 border-slate-800 text-slate-600'
+                                                    }`}
+                                                >
+                                                    D10
+                                                </span>
+                                                <span
+                                                    className={`px-2 py-0.5 rounded-md border font-semibold ${
+                                                        item.surveysSubmitted > 0
+                                                            ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+                                                            : 'bg-slate-950 border-slate-800 text-slate-500'
+                                                    }`}
+                                                >
+                                                    🗳️ {item.surveysSubmitted}
+                                                </span>
+                                                <span
+                                                    className={`px-2 py-0.5 rounded-md border font-semibold ${
+                                                        cognitoProfile
+                                                            ? 'bg-cyan-500/10 border-cyan-500/30 text-cyan-300'
+                                                            : 'bg-slate-950 border-slate-800 text-slate-500'
+                                                    }`}
+                                                >
+                                                    🔑 {cognitoProfile ? t('Account', 'حساب') : t('Guest', 'ضيف')}
+                                                </span>
+                                                {item.lastSeenAt && (
+                                                    <span className="ms-auto text-[10px] text-slate-400">
+                                                        {formatShortDate(item.lastSeenAt)}
+                                                    </span>
+                                                )}
+                                            </div>
+
+                                            {tester.feedbackNotes && (
+                                                <p className="text-[11px] text-amber-200/85 bg-amber-500/5 border border-amber-500/15 rounded-lg px-2.5 py-1.5">
+                                                    💬 {tester.feedbackNotes}
+                                                </p>
+                                            )}
+
+                                            {/* Mobile Action Bar */}
+                                            <div className="grid grid-cols-3 gap-1.5 pt-1">
+                                                <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        copyText(
+                                                            buildTesterWhatsAppMessage(
+                                                                'day0_install',
+                                                                tester,
+                                                                config.targetDemoSurveyId
+                                                            ),
+                                                            t(
+                                                                `Copied Day-0 WhatsApp invite for ${tester.name}`,
+                                                                `تم نسخ رسالة التثبيت (واتساب) لـ ${tester.name}`
+                                                            )
+                                                        )
+                                                    }
+                                                    className="py-2 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-bold"
+                                                >
+                                                    📲 {t('Invite', 'دعوة')}
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        copyText(
+                                                            buildTesterWhatsAppMessage(
+                                                                'checkin',
+                                                                tester,
+                                                                config.targetDemoSurveyId
+                                                            ),
+                                                            t(
+                                                                `Copied reminder for ${tester.name}`,
+                                                                `تم نسخ التذكير لـ ${tester.name}`
+                                                            )
+                                                        )
+                                                    }
+                                                    className="py-2 rounded-lg bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 text-xs font-bold"
+                                                >
+                                                    🔔 {t('Remind', 'تذكير')}
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        if (isExpanded) {
+                                                            setExpandedTesterId(null);
+                                                            setEditDraft(null);
+                                                        } else {
+                                                            setExpandedTesterId(tester.id);
+                                                            setEditDraft({
+                                                                name: tester.name,
+                                                                email: tester.email,
+                                                                track: tester.track,
+                                                                feedbackNotes: tester.feedbackNotes || '',
+                                                            });
+                                                        }
+                                                    }}
+                                                    className="py-2 rounded-lg bg-slate-950 border border-slate-700 text-slate-300 text-xs font-bold"
+                                                >
+                                                    {isExpanded ? t('Close', 'إغلاق') : `✏️ ${t('Edit', 'تعديل')}`}
+                                                </button>
+                                            </div>
+
+                                            {/* Mobile Inline Edit Drawer */}
+                                            {isExpanded && editDraft && (
+                                                <div className="pt-3 mt-2 border-t border-slate-800 space-y-2.5">
+                                                    <div className="flex flex-wrap gap-2">
+                                                        <button
+                                                            type="button"
+                                                            onClick={() =>
+                                                                copyText(
+                                                                    buildTesterTrackedSurveyUrl(
+                                                                        config.targetDemoSurveyId,
+                                                                        tester.testerToken
+                                                                    ),
+                                                                    t('Copied personal survey link', 'تم نسخ الرابط المتتبع')
+                                                                )
+                                                            }
+                                                            className="px-2.5 py-1.5 rounded-lg bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 text-[11px] font-bold"
                                                         >
-                                                            {tester.email}
-                                                        </div>
-                                                        {tester.track === 'android_closed' && (
+                                                            🔗 {t('Copy Tracked Link', 'نسخ الرابط المتتبع')}
+                                                        </button>
+                                                        {!item.isTwaAutoVerified && tester.track === 'android_closed' && (
                                                             <button
                                                                 type="button"
                                                                 onClick={() =>
                                                                     onUpdateTester(tester.id, {
-                                                                        addedToPlayConsole:
-                                                                            !tester.addedToPlayConsole,
+                                                                        manualInstallVerified: !tester.manualInstallVerified,
                                                                     })
                                                                 }
-                                                                className={`mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold border transition-colors ${
-                                                                    tester.addedToPlayConsole
-                                                                        ? 'bg-cyan-500/10 border-cyan-500/30 text-cyan-300'
-                                                                        : 'bg-amber-500/10 border-amber-500/30 text-amber-300'
-                                                                }`}
+                                                                className="px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-slate-300 text-[11px] font-semibold"
                                                             >
-                                                                {tester.addedToPlayConsole
-                                                                    ? `✓ ${t('In Play Console', 'مضاف بـ Console')}`
-                                                                    : `+ ${t('Mark Added in Console', 'تحديد كمضاف بـ Console')}`}
+                                                                {tester.manualInstallVerified
+                                                                    ? t('Clear Manual ✓', 'إلغاء التأكيد اليدوي')
+                                                                    : t('Mark Installed Manually', 'تأكيد التثبيت يدوياً')}
                                                             </button>
                                                         )}
-                                                    </td>
+                                                    </div>
+                                                    <input
+                                                        type="text"
+                                                        value={editDraft.name}
+                                                        onChange={(e) => setEditDraft({ ...editDraft, name: e.target.value })}
+                                                        placeholder={t('Name', 'الاسم')}
+                                                        className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white"
+                                                    />
+                                                    <input
+                                                        type="email"
+                                                        dir="ltr"
+                                                        value={editDraft.email}
+                                                        onChange={(e) => setEditDraft({ ...editDraft, email: e.target.value })}
+                                                        placeholder="email@gmail.com"
+                                                        className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white"
+                                                    />
+                                                    <textarea
+                                                        rows={2}
+                                                        value={editDraft.feedbackNotes}
+                                                        onChange={(e) => setEditDraft({ ...editDraft, feedbackNotes: e.target.value })}
+                                                        placeholder={t('Tester feedback...', 'ملاحظات المختبر...')}
+                                                        className="w-full bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-xs text-white"
+                                                    />
+                                                    <div className="flex items-center justify-between">
+                                                        <button
+                                                            type="button"
+                                                            onClick={async () => {
+                                                                await onDeleteTester(tester.id);
+                                                                setExpandedTesterId(null);
+                                                            }}
+                                                            className="px-3 py-1.5 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs font-bold"
+                                                        >
+                                                            🗑️ {t('Remove', 'حذف')}
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            onClick={async () => {
+                                                                await onUpdateTester(tester.id, editDraft);
+                                                                setExpandedTesterId(null);
+                                                            }}
+                                                            className="px-4 py-1.5 rounded-lg bg-cyan-500 text-slate-950 text-xs font-extrabold"
+                                                        >
+                                                            {t('Save', 'حفظ')}
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            )}
+                                        </div>
+                                    );
+                                })}
+                            </div>
 
-                                                    {/* 2. App Download / TWA Verification */}
-                                                    <td className="py-3.5 px-3.5">
-                                                        <div className="flex flex-col items-start gap-1">
-                                                            {item.isTwaAutoVerified ? (
-                                                                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
-                                                                    <span>🤖</span>
-                                                                    <span>
-                                                                        {t(
-                                                                            'Verified Android App',
-                                                                            'مثبّت (تطبيق أندرويد)'
-                                                                        )}
-                                                                    </span>
-                                                                </span>
-                                                            ) : tester.manualInstallVerified ? (
-                                                                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/10 text-emerald-200 border border-emerald-500/25">
-                                                                    <span>✓</span>
-                                                                    <span>
-                                                                        {t(
-                                                                            'Installed (Manual)',
-                                                                            'مثبّت (تأكيد يدوي)'
-                                                                        )}
-                                                                    </span>
-                                                                </span>
-                                                            ) : item.isBrowserOnly ? (
-                                                                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30">
-                                                                    <span>⚠️</span>
-                                                                    <span>
-                                                                        {t(
-                                                                            'Browser Only (Not App)',
-                                                                            'متصفح فقط (لم يفتح التطبيق)'
-                                                                        )}
-                                                                    </span>
-                                                                </span>
-                                                            ) : (
-                                                                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs bg-slate-800/80 text-slate-400 border border-slate-700">
-                                                                    <span>⏳</span>
-                                                                    <span>
-                                                                        {t(
-                                                                            'Pending Install',
-                                                                            'بانتظار التثبيت'
-                                                                        )}
-                                                                    </span>
-                                                                </span>
-                                                            )}
+                            {/* DESKTOP SPACIOUS 4-COLUMN TABLE (md+) */}
+                            <div className="hidden md:block overflow-x-auto rounded-xl border border-slate-800">
+                                <table className="w-full text-sm text-slate-300">
+                                    <thead>
+                                        <tr className="bg-slate-950/80 border-b border-slate-800 text-[11px] text-slate-400 uppercase">
+                                            <th className="py-3 px-4 text-start">
+                                                {t('Tester', 'المختبر')}
+                                            </th>
+                                            <th className="py-3 px-4 text-start">
+                                                {t('Install & 14-Day Status', 'التثبيت والاستمرارية')}
+                                            </th>
+                                            <th className="py-3 px-4 text-start">
+                                                {t('Activity & Feedback', 'النشاط والملاحظات')}
+                                            </th>
+                                            <th className="py-3 px-4 text-end">
+                                                {t('Actions', 'الإجراءات')}
+                                            </th>
+                                        </tr>
+                                    </thead>
+                                    <tbody className="divide-y divide-slate-800/60">
+                                        {filteredTesters.map((item) => {
+                                            const { tester, cognitoProfile } = item;
+                                            const isExpanded = expandedTesterId === tester.id;
 
-                                                            {!item.isTwaAutoVerified &&
-                                                                tester.track === 'android_closed' && (
+                                            return (
+                                                <Fragment key={tester.id}>
+                                                    <tr
+                                                        className={`transition-colors ${
+                                                            isExpanded
+                                                                ? 'bg-cyan-500/5'
+                                                                : 'hover:bg-slate-800/30'
+                                                        }`}
+                                                    >
+                                                        {/* 1. Tester Identity */}
+                                                        <td className="py-3 px-4">
+                                                            <div className="flex items-center gap-2">
+                                                                <span className="font-bold text-white whitespace-nowrap">
+                                                                    {tester.name}
+                                                                </span>
+                                                                {tester.track === 'web_reviewer' ? (
+                                                                    <span className="px-1.5 py-0.5 rounded text-[10px] bg-purple-500/15 text-purple-300 border border-purple-500/30 whitespace-nowrap">
+                                                                        Web/iOS
+                                                                    </span>
+                                                                ) : (
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() =>
+                                                                            onUpdateTester(tester.id, {
+                                                                                addedToPlayConsole:
+                                                                                    !tester.addedToPlayConsole,
+                                                                            })
+                                                                        }
+                                                                        className={`px-1.5 py-0.5 rounded text-[10px] font-semibold border whitespace-nowrap transition-colors ${
+                                                                            tester.addedToPlayConsole
+                                                                                ? 'bg-cyan-500/10 border-cyan-500/30 text-cyan-300'
+                                                                                : 'bg-amber-500/10 border-amber-500/30 text-amber-300'
+                                                                        }`}
+                                                                    >
+                                                                        {tester.addedToPlayConsole
+                                                                            ? `✓ ${t('Console', 'Console')}`
+                                                                            : `+ ${t('Console', 'Console')}`}
+                                                                    </button>
+                                                                )}
+                                                            </div>
+                                                            <div
+                                                                dir="ltr"
+                                                                className="text-xs text-slate-400 font-mono truncate max-w-[260px] text-start mt-0.5"
+                                                                title={tester.email}
+                                                            >
+                                                                {tester.email}
+                                                            </div>
+                                                        </td>
+
+                                                        {/* 2. Install Badge + Retention Checkpoints */}
+                                                        <td className="py-3 px-4">
+                                                            <div className="flex items-center gap-2 flex-wrap">
+                                                                {item.isTwaAutoVerified ? (
+                                                                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 whitespace-nowrap">
+                                                                        🤖 {t('Verified App', 'مثبّت التطبيق')}
+                                                                    </span>
+                                                                ) : tester.manualInstallVerified ? (
+                                                                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/10 text-emerald-200 border border-emerald-500/25 whitespace-nowrap">
+                                                                        ✓ {t('Manual', 'تأكيد يدوي')}
+                                                                    </span>
+                                                                ) : item.isBrowserOnly ? (
+                                                                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 whitespace-nowrap">
+                                                                        ⚠️ {t('Browser Only', 'متصفح فقط')}
+                                                                    </span>
+                                                                ) : (
+                                                                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs bg-slate-800/80 text-slate-400 border border-slate-700 whitespace-nowrap">
+                                                                        ⏳ {t('Pending', 'بانتظار التثبيت')}
+                                                                    </span>
+                                                                )}
+
+                                                                <span className="px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700 text-[11px] font-bold text-white tabular-nums whitespace-nowrap">
+                                                                    {item.mergedTwaDates.length}d
+                                                                </span>
+                                                                <div className="inline-flex items-center gap-1">
+                                                                    <span
+                                                                        className={`px-1.5 py-0.5 rounded text-[10px] font-bold border ${
+                                                                            item.reachedDay1
+                                                                                ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
+                                                                                : 'bg-slate-900 border-slate-800 text-slate-600'
+                                                                        }`}
+                                                                    >
+                                                                        D1
+                                                                    </span>
+                                                                    <span
+                                                                        className={`px-1.5 py-0.5 rounded text-[10px] font-bold border ${
+                                                                            item.reachedDay5
+                                                                                ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
+                                                                                : 'bg-slate-900 border-slate-800 text-slate-600'
+                                                                        }`}
+                                                                    >
+                                                                        D5
+                                                                    </span>
+                                                                    <span
+                                                                        className={`px-1.5 py-0.5 rounded text-[10px] font-bold border ${
+                                                                            item.reachedDay10
+                                                                                ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
+                                                                                : 'bg-slate-900 border-slate-800 text-slate-600'
+                                                                        }`}
+                                                                    >
+                                                                        D10
+                                                                    </span>
+                                                                </div>
+                                                            </div>
+                                                            <div className="flex items-center gap-3 text-[11px] text-slate-500 mt-1">
+                                                                <span>
+                                                                    {t('Last:', 'آخر ظهور:')} {formatShortDate(item.lastSeenAt)}
+                                                                </span>
+                                                                {!item.isTwaAutoVerified && tester.track === 'android_closed' && (
                                                                     <button
                                                                         type="button"
                                                                         onClick={() =>
@@ -1197,370 +1550,280 @@ export function PlayStoreTab({
                                                                                     !tester.manualInstallVerified,
                                                                             })
                                                                         }
-                                                                        className="text-[10px] text-slate-500 hover:text-cyan-300 underline"
+                                                                        className="text-slate-500 hover:text-cyan-300 underline whitespace-nowrap"
                                                                     >
                                                                         {tester.manualInstallVerified
-                                                                            ? t(
-                                                                                  'Clear manual check',
-                                                                                  'إلغاء التأكيد اليدوي'
-                                                                              )
-                                                                            : t(
-                                                                                  'Confirm install manually',
-                                                                                  'تأكيد التثبيت يدوياً'
-                                                                              )}
+                                                                            ? t('Clear manual', 'إلغاء اليدوي')
+                                                                            : t('Manual verify', 'تأكيد يدوي')}
                                                                     </button>
                                                                 )}
-                                                        </div>
-                                                    </td>
+                                                            </div>
+                                                        </td>
 
-                                                    {/* 3. 14-Day Retention Checkpoints */}
-                                                    <td className="py-3.5 px-3.5">
-                                                        <div className="flex items-center gap-1.5 flex-wrap">
-                                                            <span className="px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-xs font-bold text-white tabular-nums">
-                                                                {item.mergedTwaDates.length}d
-                                                            </span>
-                                                            <span
-                                                                className={`px-1.5 py-0.5 rounded text-[10px] font-bold border ${
-                                                                    item.reachedDay1
-                                                                        ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
-                                                                        : 'bg-slate-900 border-slate-800 text-slate-600'
-                                                                }`}
-                                                            >
-                                                                D1
-                                                            </span>
-                                                            <span
-                                                                className={`px-1.5 py-0.5 rounded text-[10px] font-bold border ${
-                                                                    item.reachedDay5
-                                                                        ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
-                                                                        : 'bg-slate-900 border-slate-800 text-slate-600'
-                                                                }`}
-                                                            >
-                                                                D5
-                                                            </span>
-                                                            <span
-                                                                className={`px-1.5 py-0.5 rounded text-[10px] font-bold border ${
-                                                                    item.reachedDay10
-                                                                        ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
-                                                                        : 'bg-slate-900 border-slate-800 text-slate-600'
-                                                                }`}
-                                                            >
-                                                                D10
-                                                            </span>
-                                                        </div>
-                                                        <div className="text-[11px] text-slate-500 mt-1">
-                                                            {t('Last:', 'آخر ظهور:')}{' '}
-                                                            {formatShortDate(item.lastSeenAt)}
-                                                        </div>
-                                                    </td>
-
-                                                    {/* 4. Full Estebian Activity Funnel */}
-                                                    <td className="py-3.5 px-3.5">
-                                                        <div className="flex flex-wrap gap-1.5">
-                                                            <span
-                                                                className={`px-2 py-0.5 rounded-md text-[11px] font-semibold border ${
-                                                                    item.surveysSubmitted > 0
-                                                                        ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
-                                                                        : 'bg-slate-900/70 border-slate-800 text-slate-500'
-                                                                }`}
-                                                            >
-                                                                🗳️ {t('Submitted', 'أجاب')}:{' '}
-                                                                {item.surveysSubmitted}
-                                                            </span>
-
-                                                            <span
-                                                                className={`px-2 py-0.5 rounded-md text-[11px] font-semibold border ${
-                                                                    cognitoProfile
-                                                                        ? 'bg-cyan-500/15 border-cyan-500/30 text-cyan-300'
-                                                                        : 'bg-slate-900/70 border-slate-800 text-slate-500'
-                                                                }`}
-                                                            >
-                                                                🔑{' '}
-                                                                {cognitoProfile
-                                                                    ? t('Signed Up', 'مسجل حساب')
-                                                                    : t('No Account', 'بدون حساب')}
-                                                            </span>
-
-                                                            {cognitoProfile &&
-                                                                cognitoProfile.counts.totalArtifacts >
-                                                                    0 && (
+                                                        {/* 3. Estebian Activity + Note */}
+                                                        <td className="py-3 px-4">
+                                                            <div className="flex flex-wrap items-center gap-1.5">
+                                                                <span
+                                                                    className={`px-2 py-0.5 rounded-md text-[11px] font-semibold border whitespace-nowrap ${
+                                                                        item.surveysSubmitted > 0
+                                                                            ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
+                                                                            : 'bg-slate-900/70 border-slate-800 text-slate-500'
+                                                                    }`}
+                                                                >
+                                                                    🗳️ {t('Submitted', 'أجاب')}: {item.surveysSubmitted}
+                                                                </span>
+                                                                <span
+                                                                    className={`px-2 py-0.5 rounded-md text-[11px] font-semibold border whitespace-nowrap ${
+                                                                        cognitoProfile
+                                                                            ? 'bg-cyan-500/15 border-cyan-500/30 text-cyan-300'
+                                                                            : 'bg-slate-900/70 border-slate-800 text-slate-500'
+                                                                    }`}
+                                                                >
+                                                                    🔑 {cognitoProfile ? t('Signed Up', 'مسجل') : t('Guest', 'بدون حساب')}
+                                                                </span>
+                                                                {cognitoProfile && cognitoProfile.counts.totalArtifacts > 0 && (
                                                                     <>
-                                                                        <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-purple-500/10 border border-purple-500/30 text-purple-300">
-                                                                            📏{' '}
-                                                                            {
-                                                                                cognitoProfile.counts
-                                                                                    .scales
-                                                                            }
+                                                                        <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-purple-500/10 border border-purple-500/30 text-purple-300 whitespace-nowrap">
+                                                                            📏 {cognitoProfile.counts.scales}
                                                                         </span>
-                                                                        <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-cyan-500/10 border border-cyan-500/30 text-cyan-300">
-                                                                            📝{' '}
-                                                                            {
-                                                                                cognitoProfile.counts
-                                                                                    .surveys
-                                                                            }
+                                                                        <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 whitespace-nowrap">
+                                                                            📝 {cognitoProfile.counts.surveys}
                                                                         </span>
-                                                                        <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-500/10 border border-amber-500/30 text-amber-300">
-                                                                            📊{' '}
-                                                                            {
-                                                                                cognitoProfile.counts
-                                                                                    .reports
-                                                                            }
+                                                                        <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-500/10 border border-amber-500/30 text-amber-300 whitespace-nowrap">
+                                                                            📊 {cognitoProfile.counts.reports}
                                                                         </span>
                                                                     </>
                                                                 )}
-                                                        </div>
-                                                        {tester.feedbackNotes && (
-                                                            <p
-                                                                className="text-[11px] text-amber-200/80 truncate max-w-[260px] mt-1"
-                                                                title={tester.feedbackNotes}
-                                                            >
-                                                                💬 {tester.feedbackNotes}
-                                                            </p>
-                                                        )}
-                                                    </td>
+                                                            </div>
+                                                            {tester.feedbackNotes && (
+                                                                <p
+                                                                    className="text-[11px] text-amber-200/80 truncate max-w-[300px] mt-1"
+                                                                    title={tester.feedbackNotes}
+                                                                >
+                                                                    💬 {tester.feedbackNotes}
+                                                                </p>
+                                                            )}
+                                                        </td>
 
-                                                    {/* 5. 1-Click Outreach & Edit Actions */}
-                                                    <td className="py-3.5 px-3.5">
-                                                        <div className="flex flex-wrap items-center justify-center gap-1.5">
-                                                            <button
-                                                                type="button"
-                                                                onClick={() =>
-                                                                    copyText(
-                                                                        buildTesterWhatsAppMessage(
-                                                                            'day0_install',
-                                                                            tester,
-                                                                            config.targetDemoSurveyId
-                                                                        ),
-                                                                        t(
-                                                                            `Copied Day-0 WhatsApp invite for ${tester.name}`,
-                                                                            `تم نسخ رسالة التثبيت (واتساب) لـ ${tester.name}`
-                                                                        )
-                                                                    )
-                                                                }
-                                                                title={t(
-                                                                    'Copy personalized Day-0 Install + Tracked Survey WhatsApp message',
-                                                                    'نسخ رسالة واتساب للتثبيت مع رابط الاستبيان المتتبع الخاص بهذا المختبر'
-                                                                )}
-                                                                className="px-2.5 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-[11px] font-bold transition-all"
-                                                            >
-                                                                📲 {t('Invite', 'دعوة')}
-                                                            </button>
-
-                                                            <button
-                                                                type="button"
-                                                                onClick={() =>
-                                                                    copyText(
-                                                                        buildTesterWhatsAppMessage(
-                                                                            'checkin',
-                                                                            tester,
-                                                                            config.targetDemoSurveyId
-                                                                        ),
-                                                                        t(
-                                                                            `Copied Day-5/10 reminder for ${tester.name}`,
-                                                                            `تم نسخ رسالة التذكير لـ ${tester.name}`
-                                                                        )
-                                                                    )
-                                                                }
-                                                                title={t(
-                                                                    'Copy Day-5 / Day-10 check-in WhatsApp reminder',
-                                                                    'نسخ تذكير اليوم الخامس / العاشر عبر واتساب'
-                                                                )}
-                                                                className="px-2.5 py-1.5 rounded-lg bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/30 text-cyan-300 text-[11px] font-bold transition-all"
-                                                            >
-                                                                🔔 {t('Remind', 'تذكير')}
-                                                            </button>
-
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => {
-                                                                    if (isExpanded) {
-                                                                        setExpandedTesterId(null);
-                                                                        setEditDraft(null);
-                                                                    } else {
-                                                                        setExpandedTesterId(tester.id);
-                                                                        setEditDraft({
-                                                                            name: tester.name,
-                                                                            email: tester.email,
-                                                                            track: tester.track,
-                                                                            feedbackNotes:
-                                                                                tester.feedbackNotes ||
-                                                                                '',
-                                                                        });
-                                                                    }
-                                                                }}
-                                                                className="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 text-[11px] font-bold transition-all"
-                                                            >
-                                                                {isExpanded
-                                                                    ? t('Close', 'إغلاق')
-                                                                    : `💬 ${t('Edit', 'تعديل')}`}
-                                                            </button>
-                                                        </div>
-                                                    </td>
-                                                </tr>
-
-                                                {/* Expanded Edit, Personal Link & Feedback Drawer */}
-                                                {isExpanded && editDraft && (
-                                                    <tr className="bg-slate-950/90">
-                                                        <td colSpan={5} className="p-4">
-                                                            <div className="space-y-4">
-                                                                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-xl bg-slate-900/90 border border-slate-800">
-                                                                    <div className="text-xs">
-                                                                        <span className="text-slate-400">
-                                                                            {t(
-                                                                                'Personal Tracked Survey Link:',
-                                                                                'رابط الاستبيان المتتبع الخاص بالمختبر:'
-                                                                            )}
-                                                                        </span>
-                                                                        <code
-                                                                            dir="ltr"
-                                                                            className="block text-cyan-300 font-mono text-[11px] mt-0.5 break-all"
-                                                                        >
-                                                                            {buildTesterTrackedSurveyUrl(
-                                                                                config.targetDemoSurveyId,
-                                                                                tester.testerToken
-                                                                            )}
-                                                                        </code>
-                                                                    </div>
-                                                                    <button
-                                                                        type="button"
-                                                                        onClick={() =>
-                                                                            copyText(
-                                                                                buildTesterTrackedSurveyUrl(
-                                                                                    config.targetDemoSurveyId,
-                                                                                    tester.testerToken
-                                                                                ),
-                                                                                t(
-                                                                                    'Copied personal tracked survey link',
-                                                                                    'تم نسخ رابط الاستبيان المتتبع'
-                                                                                )
+                                                        {/* 4. Clean Single-Row Actions */}
+                                                        <td className="py-3 px-4">
+                                                            <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() =>
+                                                                        copyText(
+                                                                            buildTesterWhatsAppMessage(
+                                                                                'day0_install',
+                                                                                tester,
+                                                                                config.targetDemoSurveyId
+                                                                            ),
+                                                                            t(
+                                                                                `Copied Day-0 WhatsApp invite for ${tester.name}`,
+                                                                                `تم نسخ رسالة التثبيت (واتساب) لـ ${tester.name}`
                                                                             )
-                                                                        }
-                                                                        className="px-3 py-1.5 rounded-lg bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 text-xs font-bold shrink-0"
-                                                                    >
-                                                                        🔗 {t('Copy Link', 'نسخ الرابط')}
-                                                                    </button>
-                                                                </div>
-
-                                                                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                                                                    <div>
-                                                                        <label className="block text-[11px] text-slate-400 mb-1">
-                                                                            {t('Tester Name', 'اسم المختبر')}
-                                                                        </label>
-                                                                        <input
-                                                                            type="text"
-                                                                            value={editDraft.name}
-                                                                            onChange={(e) =>
-                                                                                setEditDraft({
-                                                                                    ...editDraft,
-                                                                                    name: e.target.value,
-                                                                                })
-                                                                            }
-                                                                            className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white"
-                                                                        />
-                                                                    </div>
-                                                                    <div>
-                                                                        <label className="block text-[11px] text-slate-400 mb-1">
-                                                                            {t('Email', 'البريد الإلكتروني')}
-                                                                        </label>
-                                                                        <input
-                                                                            type="email"
-                                                                            dir="ltr"
-                                                                            value={editDraft.email}
-                                                                            onChange={(e) =>
-                                                                                setEditDraft({
-                                                                                    ...editDraft,
-                                                                                    email: e.target.value,
-                                                                                })
-                                                                            }
-                                                                            className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white"
-                                                                        />
-                                                                    </div>
-                                                                    <div>
-                                                                        <label className="block text-[11px] text-slate-400 mb-1">
-                                                                            {t('Track', 'المسار')}
-                                                                        </label>
-                                                                        <select
-                                                                            value={editDraft.track}
-                                                                            onChange={(e) =>
-                                                                                setEditDraft({
-                                                                                    ...editDraft,
-                                                                                    track: e.target
-                                                                                        .value as TesterTrack,
-                                                                                })
-                                                                            }
-                                                                            className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white"
-                                                                        >
-                                                                            <option value="android_closed">
-                                                                                Android Closed Tester
-                                                                            </option>
-                                                                            <option value="web_reviewer">
-                                                                                Web / iOS Reviewer
-                                                                            </option>
-                                                                        </select>
-                                                                    </div>
-                                                                </div>
-
-                                                                <div>
-                                                                    <label className="block text-[11px] text-slate-400 mb-1">
-                                                                        {t(
-                                                                            'Tester Feedback & QA Notes (auto-included in Day-15 Production Application)',
-                                                                            'ملاحظات المختبر وتجربته (تُدرج تلقائياً في نموذج التقديم للإنتاج يوم 15)'
-                                                                        )}
-                                                                    </label>
-                                                                    <textarea
-                                                                        rows={2}
-                                                                        value={editDraft.feedbackNotes}
-                                                                        onChange={(e) =>
+                                                                        )
+                                                                    }
+                                                                    className="px-2.5 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-xs font-bold transition-all"
+                                                                >
+                                                                    📲 {t('Invite', 'دعوة')}
+                                                                </button>
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() =>
+                                                                        copyText(
+                                                                            buildTesterWhatsAppMessage(
+                                                                                'checkin',
+                                                                                tester,
+                                                                                config.targetDemoSurveyId
+                                                                            ),
+                                                                            t(
+                                                                                `Copied Day-5/10 reminder for ${tester.name}`,
+                                                                                `تم نسخ رسالة التذكير لـ ${tester.name}`
+                                                                            )
+                                                                        )
+                                                                    }
+                                                                    className="px-2.5 py-1.5 rounded-lg bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/30 text-cyan-300 text-xs font-bold transition-all"
+                                                                >
+                                                                    🔔 {t('Remind', 'تذكير')}
+                                                                </button>
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => {
+                                                                        if (isExpanded) {
+                                                                            setExpandedTesterId(null);
+                                                                            setEditDraft(null);
+                                                                        } else {
+                                                                            setExpandedTesterId(tester.id);
                                                                             setEditDraft({
-                                                                                ...editDraft,
-                                                                                feedbackNotes:
-                                                                                    e.target.value,
-                                                                            })
+                                                                                name: tester.name,
+                                                                                email: tester.email,
+                                                                                track: tester.track,
+                                                                                feedbackNotes: tester.feedbackNotes || '',
+                                                                            });
                                                                         }
-                                                                        placeholder={t(
-                                                                            'e.g. Suggested clearer paste button on home screen; verified Arabic report download on Samsung A54...',
-                                                                            'مثال: اقترح تحسين زر لصق رابط الاستبيان، وجرّب تحميل التقرير بالعربية...'
-                                                                        )}
-                                                                        className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-xs text-white"
-                                                                    />
-                                                                </div>
-
-                                                                <div className="flex items-center justify-between">
-                                                                    <button
-                                                                        type="button"
-                                                                        onClick={async () => {
-                                                                            await onDeleteTester(
-                                                                                tester.id
-                                                                            );
-                                                                            setExpandedTesterId(null);
-                                                                        }}
-                                                                        className="px-3 py-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-300 text-xs font-bold"
-                                                                    >
-                                                                        🗑️ {t('Remove Tester', 'حذف المختبر')}
-                                                                    </button>
-                                                                    <button
-                                                                        type="button"
-                                                                        onClick={async () => {
-                                                                            await onUpdateTester(
-                                                                                tester.id,
-                                                                                editDraft
-                                                                            );
-                                                                            setExpandedTesterId(null);
-                                                                        }}
-                                                                        className="px-4 py-1.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-extrabold"
-                                                                    >
-                                                                        {t('Save Changes', 'حفظ التعديلات')}
-                                                                    </button>
-                                                                </div>
+                                                                    }}
+                                                                    className="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 text-xs font-bold transition-all"
+                                                                >
+                                                                    {isExpanded ? t('Close', 'إغلاق') : `✏️ ${t('Edit', 'تعديل')}`}
+                                                                </button>
                                                             </div>
                                                         </td>
                                                     </tr>
-                                                )}
-                                            </Fragment>
-                                        );
-                                    })}
-                                </tbody>
-                            </table>
-                        </div>
+
+                                                    {/* Desktop Expanded Edit, Personal Link & Feedback Drawer */}
+                                                    {isExpanded && editDraft && (
+                                                        <tr className="bg-slate-950/90">
+                                                            <td colSpan={4} className="p-4">
+                                                                <div className="space-y-4">
+                                                                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-xl bg-slate-900/90 border border-slate-800">
+                                                                        <div className="text-xs">
+                                                                            <span className="text-slate-400">
+                                                                                {t(
+                                                                                    'Personal Tracked Survey Link:',
+                                                                                    'رابط الاستبيان المتتبع الخاص بالمختبر:'
+                                                                                )}
+                                                                            </span>
+                                                                            <code
+                                                                                dir="ltr"
+                                                                                className="block text-cyan-300 font-mono text-[11px] mt-0.5 break-all"
+                                                                            >
+                                                                                {buildTesterTrackedSurveyUrl(
+                                                                                    config.targetDemoSurveyId,
+                                                                                    tester.testerToken
+                                                                                )}
+                                                                            </code>
+                                                                        </div>
+                                                                        <button
+                                                                            type="button"
+                                                                            onClick={() =>
+                                                                                copyText(
+                                                                                    buildTesterTrackedSurveyUrl(
+                                                                                        config.targetDemoSurveyId,
+                                                                                        tester.testerToken
+                                                                                    ),
+                                                                                    t(
+                                                                                        'Copied personal tracked survey link',
+                                                                                        'تم نسخ رابط الاستبيان المتتبع'
+                                                                                    )
+                                                                                )
+                                                                            }
+                                                                            className="px-3 py-1.5 rounded-lg bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 text-xs font-bold shrink-0"
+                                                                        >
+                                                                            🔗 {t('Copy Link', 'نسخ الرابط')}
+                                                                        </button>
+                                                                    </div>
+
+                                                                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                                                                        <div>
+                                                                            <label className="block text-[11px] text-slate-400 mb-1">
+                                                                                {t('Tester Name', 'اسم المختبر')}
+                                                                            </label>
+                                                                            <input
+                                                                                type="text"
+                                                                                value={editDraft.name}
+                                                                                onChange={(e) =>
+                                                                                    setEditDraft({
+                                                                                        ...editDraft,
+                                                                                        name: e.target.value,
+                                                                                    })
+                                                                                }
+                                                                                className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white"
+                                                                            />
+                                                                        </div>
+                                                                        <div>
+                                                                            <label className="block text-[11px] text-slate-400 mb-1">
+                                                                                {t('Email', 'البريد الإلكتروني')}
+                                                                            </label>
+                                                                            <input
+                                                                                type="email"
+                                                                                dir="ltr"
+                                                                                value={editDraft.email}
+                                                                                onChange={(e) =>
+                                                                                    setEditDraft({
+                                                                                        ...editDraft,
+                                                                                        email: e.target.value,
+                                                                                    })
+                                                                                }
+                                                                                className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white"
+                                                                            />
+                                                                        </div>
+                                                                        <div>
+                                                                            <label className="block text-[11px] text-slate-400 mb-1">
+                                                                                {t('Track', 'المسار')}
+                                                                            </label>
+                                                                            <select
+                                                                                value={editDraft.track}
+                                                                                onChange={(e) =>
+                                                                                    setEditDraft({
+                                                                                        ...editDraft,
+                                                                                        track: e.target.value as TesterTrack,
+                                                                                    })
+                                                                                }
+                                                                                className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white"
+                                                                            >
+                                                                                <option value="android_closed">
+                                                                                    Android Closed Tester
+                                                                                </option>
+                                                                                <option value="web_reviewer">
+                                                                                    Web / iOS Reviewer
+                                                                                </option>
+                                                                            </select>
+                                                                        </div>
+                                                                    </div>
+
+                                                                    <div>
+                                                                        <label className="block text-[11px] text-slate-400 mb-1">
+                                                                            {t(
+                                                                                'Tester Feedback & QA Notes (auto-included in Day-15 Production Application)',
+                                                                                'ملاحظات المختبر وتجربته (تُدرج تلقائياً في نموذج التقديم للإنتاج يوم 15)'
+                                                                            )}
+                                                                        </label>
+                                                                        <textarea
+                                                                            rows={2}
+                                                                            value={editDraft.feedbackNotes}
+                                                                            onChange={(e) =>
+                                                                                setEditDraft({
+                                                                                    ...editDraft,
+                                                                                    feedbackNotes: e.target.value,
+                                                                                })
+                                                                            }
+                                                                            className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-xs text-white"
+                                                                        />
+                                                                    </div>
+
+                                                                    <div className="flex items-center justify-between">
+                                                                        <button
+                                                                            type="button"
+                                                                            onClick={async () => {
+                                                                                await onDeleteTester(tester.id);
+                                                                                setExpandedTesterId(null);
+                                                                            }}
+                                                                            className="px-3 py-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-300 text-xs font-bold"
+                                                                        >
+                                                                            🗑️ {t('Remove Tester', 'حذف المختبر')}
+                                                                        </button>
+                                                                        <button
+                                                                            type="button"
+                                                                            onClick={async () => {
+                                                                                await onUpdateTester(tester.id, editDraft);
+                                                                                setExpandedTesterId(null);
+                                                                            }}
+                                                                            className="px-4 py-1.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-extrabold"
+                                                                        >
+                                                                            {t('Save Changes', 'حفظ التعديلات')}
+                                                                        </button>
+                                                                    </div>
+                                                                </div>
+                                                            </td>
+                                                        </tr>
+                                                    )}
+                                                </Fragment>
+                                            );
+                                        })}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </>
                     )}
                 </div>
             )}

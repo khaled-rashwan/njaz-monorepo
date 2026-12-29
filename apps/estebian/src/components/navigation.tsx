@@ -79,8 +79,15 @@ export function SubNavbar() {
     const { t } = useLanguage();
     const pathname = usePathname();
 
-    // Do not show on responses, respond page, landing page, or login page
-    if (pathname.includes('/respond/') || pathname === '/' || pathname.startsWith('/login')) return null;
+    // Do not show on responses, respond page, landing page, login page, or admin console
+    if (
+        pathname.includes('/respond/') ||
+        pathname === '/' ||
+        pathname.startsWith('/login') ||
+        pathname.startsWith('/admin')
+    ) {
+        return null;
+    }
 
     const navItems = [
         {
@@ -106,9 +113,9 @@ export function SubNavbar() {
     return (
         <>
             {/* Desktop Top SubNavbar */}
-            <div className="hidden md:block fixed top-24 left-0 right-0 z-40 px-8">
+            <div className="hidden md:block fixed top-24 left-0 right-0 z-40 px-8 pointer-events-none">
                 <div className="max-w-7xl mx-auto flex justify-center">
-                    <nav className="flex items-center gap-1 p-1 bg-slate-950/80 border border-slate-900/60 rounded-2xl backdrop-blur-md shadow-2xl shadow-black/40">
+                    <nav className="pointer-events-auto flex items-center gap-1 p-1 bg-slate-950/80 border border-slate-900/60 rounded-2xl backdrop-blur-md shadow-2xl shadow-black/40">
                         {navItems.map((item) => {
                             const isActive = item.match(pathname);
                             return (
