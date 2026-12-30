@@ -3,8 +3,10 @@
 import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { useLanguage, LanguageSwitcher } from '@/components/LanguageContext';
-import { SharedHeader, SharedFooter, FuturisticPanel } from '@njaz/ui-components';
+import { useLanguage } from '@/components/LanguageContext';
+import { FuturisticPanel } from '@njaz/ui-components';
+import { EstebianHeader } from '@/components/EstebianHeader';
+import { EstebianFooter } from '@/components/EstebianFooter';
 import { Scale } from '@/lib/types';
 import { getScaleById } from '@/lib/storage';
 import { NavigationAction } from '@/components/navigation';
@@ -49,7 +51,7 @@ export default function ScaleDetailPage() {
     if (!scale) {
         return (
             <div className="min-h-screen flex flex-col futuristic-bg" dir={direction}>
-                <SharedHeader currentApp="estebian" showLanguageSwitcher={true} LanguageSwitcher={LanguageSwitcher} />
+                <EstebianHeader />
                 <main className="flex-1 pt-24 pb-8 px-4 flex items-center justify-center">
                     <FuturisticPanel glowColor="gold" size="lg">
                         <div className="text-center py-12 px-6">
@@ -59,7 +61,7 @@ export default function ScaleDetailPage() {
                         </div>
                     </FuturisticPanel>
                 </main>
-                <SharedFooter direction={direction} t={t} />
+                <EstebianFooter />
             </div>
         );
     }
@@ -68,13 +70,9 @@ export default function ScaleDetailPage() {
 
     return (
         <div className="min-h-screen flex flex-col futuristic-bg" dir={direction}>
-            <SharedHeader
-                currentApp="estebian"
-                showLanguageSwitcher={true}
-                LanguageSwitcher={LanguageSwitcher}
-            />
+            <EstebianHeader />
 
-            <main className="flex-1 md:pt-36 pt-24 pb-8 px-4 md:px-8">
+            <main className="flex-1 pt-24 pb-20 md:pb-10 pb-8 px-4 md:px-8">
                 <div className="max-w-4xl mx-auto">
                     {/* Header */}
                     <div className="mb-8">
@@ -196,7 +194,7 @@ export default function ScaleDetailPage() {
                 </div>
             </main>
 
-            <SharedFooter direction={direction} t={t} />
+            <EstebianFooter />
         </div>
     );
 }

@@ -95,12 +95,12 @@ https://www.estebian.njaz.org/respond/5cc79dac-8feb-40a5-bcdd-3c16f827614c
 | 7 | Amira Rashed | `amirarashed710@gmail.com` | [x] | [ ] | [ ] | [ ] | [ ] | |
 | 8 | Samia Gomaa | `samiagomaa879@gmail.com` | [x] | [ ] | [ ] | [ ] | [ ] | |
 | 9 | Somia Mahmoud | `sm2328@fayoum.edu.eg` | [x] | [ ] | [ ] | [ ] | [ ] | Android Play Store ✅ (edu Google account — if blocked, switch to personal Gmail) |
-| 10 | | | [ ] | [ ] | [ ] | [ ] | [ ] | |
-| 11 | | | [ ] | [ ] | [ ] | [ ] | [ ] | |
-| 12 | | | [ ] | [ ] | [ ] | [ ] | [ ] | |
-| 13 | | | [ ] | [ ] | [ ] | [ ] | [ ] | |
-| 14 | | | [ ] | [ ] | [ ] | [ ] | [ ] | |
-| 15 | | | [ ] | [ ] | [ ] | [ ] | [ ] | |
+| 10 | Omar Moustafa Salah | `omarmoustafasalah@gmail.com` | [x] | [x] | [ ] | [ ] | [ ] | |
+| 11 | Karima Gomaa | `karimagomaa76@gmail.com` | [x] | [ ] | [ ] | [ ] | [ ] | |
+| 12 | Mena Rashed | `menarashed132@gmail.com` | [x] | [ ] | [ ] | [ ] | [ ] | |
+| 13 | Belal Khaled Rashwan | `rashwanrashwdbelalpkhaled@gmail.com` | [x] | [ ] | [ ] | [ ] | [ ] | |
+| 14 | Raghda Rashed | `raghda.rashed4444@gmail.com` | [x] | [ ] | [ ] | [ ] | [ ] | |
+| 15 | Abdallah Medhat | `abdallahmedhat752@gmail.com` | [x] | [ ] | [ ] | [ ] | [ ] | |
 | 16 | | | [ ] | [ ] | [ ] | [ ] | [ ] | |
 
 ### Bonus Web / Researcher Testers *(not counted toward Google's 12 Android testers)*
@@ -122,7 +122,8 @@ https://www.estebian.njaz.org/respond/5cc79dac-8feb-40a5-bcdd-3c16f827614c
    > - Improved the launcher adaptive icon safe-zone padding and unified brand identity for Estebian across the app, login screen, and survey response pages.
    > - Added a native bilingual (Arabic RTL / English LTR) in-app authentication flow (`/login`) to eliminate external browser redirects.
    > - Enhanced in-app survey deep-linking (Android App Links), post-submission navigation back to the home dashboard, and redesigned the mobile survey header with a slim dismissible Smart App Banner.
-   > - *(Add 1–2 specific notes from your testers during Days 5–10 here)*
+   > - Fixed an Arabic RTL layout bug on `/login` reported by testers where the password show/hide eye icon overlapped the start of LTR password text, and added a live 5-rule password checklist.
+   > - Acted on Closed Tester UX/GUI feedback (Omar Mostafa): replaced high-fatigue neon sci-fi panels with a calm, low-contrast academic interface, clarified Estebian's psychometric/statistical differentiation (Cronbach's alpha, EFA/CFA, ANOVA, Word `.docx` reports) on the landing page, and restricted the mobile app-install banner on `/respond/[surveyId]` so regular survey respondents answer frictionlessly on web without install prompts.
 
 3. **How did you decide your app is ready for production?**
    > Verified zero crashes across 14+ days of testing on multiple Android devices, validated end-to-end survey creation, anonymous & in-app response submission, Arabic RTL layout consistency, and automated psychometric report generation.

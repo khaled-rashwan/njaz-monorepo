@@ -4,9 +4,11 @@ import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { getCurrentUser } from 'aws-amplify/auth';
-import { useLanguage, LanguageSwitcher } from '@/components/LanguageContext';
+import { useLanguage } from '@/components/LanguageContext';
 import { NavigationAction } from '@/components/navigation';
-import { SharedHeader, SharedFooter, FuturisticPanel } from '@njaz/ui-components';
+import { FuturisticPanel } from '@njaz/ui-components';
+import { EstebianHeader } from '@/components/EstebianHeader';
+import { EstebianFooter } from '@/components/EstebianFooter';
 import { Survey, Report } from '@/lib/types';
 import { getSurveyById, getResponses, getReports } from '@/lib/storage';
 
@@ -69,7 +71,7 @@ export default function SurveyReportsPage() {
     if (!survey) {
         return (
             <div className="min-h-screen flex flex-col futuristic-bg">
-                <SharedHeader currentApp="estebian" />
+                <EstebianHeader />
                 <main className="flex-1 flex items-center justify-center">
                     <div className="text-center">
                         <h1 className="text-2xl font-bold text-white mb-4">{t('Survey not found', 'الاستبيان غير موجود')}</h1>
@@ -166,9 +168,9 @@ export default function SurveyReportsPage() {
 
     return (
         <div className="min-h-screen flex flex-col futuristic-bg" dir={direction}>
-            <SharedHeader currentApp="estebian" showLanguageSwitcher={true} LanguageSwitcher={LanguageSwitcher} />
+            <EstebianHeader />
 
-            <main className="flex-1 md:pt-36 pt-24 pb-8 px-4 md:px-8">
+            <main className="flex-1 pt-24 pb-20 md:pb-10 pb-8 px-4 md:px-8">
                 <div className="max-w-7xl mx-auto">
                     {/* Header with Breadcrumbs */}
                     <div className="mb-8">
@@ -229,7 +231,7 @@ export default function SurveyReportsPage() {
                 </div>
             </main>
 
-            <SharedFooter direction={direction} t={t} />
+            <EstebianFooter />
 
 
         </div>

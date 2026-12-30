@@ -198,15 +198,14 @@ export function UsersActivityTab({
     }
 
     return (
-        <div className="space-y-6">
+        <div className="space-y-5">
             {/* Section Title */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-700/50 pb-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-white/[0.07]">
                 <div>
-                    <h2 className="text-xl font-bold text-white flex items-center gap-2">
-                        <span>👤</span>
-                        <span>{t('Platform Users & Estebian Activity', 'مستخدمو المنصة ونشاط استبيان')}</span>
+                    <h2 className="text-lg font-semibold text-white tracking-tight">
+                        {t('Platform Users & Estebian Activity', 'مستخدمو المنصة ونشاط استبيان')}
                     </h2>
-                    <p className="text-xs text-slate-400 mt-1">
+                    <p className="text-xs text-slate-400 mt-0.5">
                         {t(
                             'Differentiate active Estebian researchers from users of other Njaz apps across scales, surveys, and reports.',
                             'ميّز الباحثين النشطين في استبيان عن مستخدمي تطبيقات إنجاز الأخرى حسب نشاط المقاييس والاستبيانات والتقارير.'
@@ -215,71 +214,73 @@ export function UsersActivityTab({
                 </div>
             </div>
 
-            {/* Segment Summary KPI Strip */}
-            <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
-                <div className="p-3.5 rounded-xl bg-slate-900/70 border border-slate-700/60">
-                    <p className="text-xs text-slate-400">{t('Total Njaz Accounts', 'إجمالي حسابات إنجاز')}</p>
-                    <p className="text-2xl font-extrabold text-white mt-1 tabular-nums">{summary.total}</p>
-                    <p className="text-[11px] text-slate-500 mt-0.5">
-                        {t('Shared Cognito User Pool', 'مجمع مستخدمي المنصة المشترك')}
-                    </p>
-                </div>
-
-                <div className="p-3.5 rounded-xl bg-emerald-500/5 border border-emerald-500/25">
-                    <div className="flex items-center justify-between">
-                        <p className="text-xs text-emerald-300 font-medium">
-                            {t('Estebian Active', 'نشطون في استبيان')}
+            {/* Unified Apple-Style Segment Summary Bar */}
+            <div className="rounded-xl bg-[#0b0f17]/75 border border-white/[0.08] overflow-hidden">
+                <div className="grid grid-cols-2 xl:grid-cols-4 divide-y xl:divide-y-0 xl:divide-x rtl:divide-x-reverse divide-white/[0.07]">
+                    <div className="p-4">
+                        <p className="text-[11px] text-slate-400">{t('Total Njaz Accounts', 'إجمالي حسابات إنجاز')}</p>
+                        <p className="text-2xl font-bold text-white mt-1 tabular-nums">{summary.total}</p>
+                        <p className="text-[11px] text-slate-500 mt-0.5">
+                            {t('Shared Cognito User Pool', 'مجمع مستخدمي المنصة المشترك')}
                         </p>
-                        <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/25">
-                            {summary.adoptionPct}%
-                        </span>
                     </div>
-                    <p className="text-2xl font-extrabold text-emerald-400 mt-1 tabular-nums">
-                        {summary.estebianActive}
-                    </p>
-                    <p className="text-[11px] text-slate-400 mt-0.5">
-                        {t('Created scales, surveys, or reports', 'أنشأوا مقاييس أو استبيانات أو تقارير')}
-                    </p>
-                </div>
 
-                <div className="p-3.5 rounded-xl bg-cyan-500/5 border border-cyan-500/25">
-                    <p className="text-xs text-cyan-300 font-medium">
-                        {t('Survey & Report Creators', 'منشئو الاستبيانات والتقارير')}
-                    </p>
-                    <div className="flex items-baseline gap-2 mt-1">
-                        <span className="text-2xl font-extrabold text-cyan-400 tabular-nums">
-                            {summary.withSurveys}
-                        </span>
-                        <span className="text-xs text-slate-400">
-                            {t('surveys', 'استبيانات')} ·{' '}
-                            <strong className="text-amber-300">{summary.withReports}</strong>{' '}
-                            {t('reports', 'تقارير')}
-                        </span>
+                    <div className="p-4">
+                        <div className="flex items-center justify-between">
+                            <p className="text-[11px] text-slate-400">
+                                {t('Estebian Active', 'نشطون في استبيان')}
+                            </p>
+                            <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 tabular-nums">
+                                {summary.adoptionPct}%
+                            </span>
+                        </div>
+                        <p className="text-2xl font-bold text-emerald-400 mt-1 tabular-nums">
+                            {summary.estebianActive}
+                        </p>
+                        <p className="text-[11px] text-slate-500 mt-0.5">
+                            {t('Created scales, surveys, or reports', 'أنشأوا مقاييس أو استبيانات أو تقارير')}
+                        </p>
                     </div>
-                    <p className="text-[11px] text-slate-400 mt-0.5">
-                        {t(`${summary.withScales} users authored scales`, `${summary.withScales} مستخدم أنشأ مقاييس`)}
-                    </p>
-                </div>
 
-                <div className="p-3.5 rounded-xl bg-purple-500/5 border border-purple-500/25">
-                    <p className="text-xs text-purple-300 font-medium">
-                        {t('Other Apps / No Estebian Activity', 'تطبيقات أخرى / بلا نشاط')}
-                    </p>
-                    <p className="text-2xl font-extrabold text-purple-300 mt-1 tabular-nums">
-                        {summary.inactive}
-                    </p>
-                    <p className="text-[11px] text-slate-400 mt-0.5">
-                        {t(
-                            `${summary.otherAppsOnly} assigned to other Njaz apps`,
-                            `${summary.otherAppsOnly} مخصصون لتطبيقات إنجاز الأخرى`
-                        )}
-                    </p>
+                    <div className="p-4">
+                        <p className="text-[11px] text-slate-400">
+                            {t('Survey & Report Creators', 'منشئو الاستبيانات والتقارير')}
+                        </p>
+                        <div className="flex items-baseline gap-2 mt-1">
+                            <span className="text-2xl font-bold text-sky-400 tabular-nums">
+                                {summary.withSurveys}
+                            </span>
+                            <span className="text-xs text-slate-400">
+                                {t('surveys', 'استبيانات')} ·{' '}
+                                <strong className="text-amber-300">{summary.withReports}</strong>{' '}
+                                {t('reports', 'تقارير')}
+                            </span>
+                        </div>
+                        <p className="text-[11px] text-slate-500 mt-0.5">
+                            {t(`${summary.withScales} users authored scales`, `${summary.withScales} مستخدم أنشأ مقاييس`)}
+                        </p>
+                    </div>
+
+                    <div className="p-4">
+                        <p className="text-[11px] text-slate-400">
+                            {t('Other Apps / No Activity', 'تطبيقات أخرى / بلا نشاط')}
+                        </p>
+                        <p className="text-2xl font-bold text-slate-300 mt-1 tabular-nums">
+                            {summary.inactive}
+                        </p>
+                        <p className="text-[11px] text-slate-500 mt-0.5">
+                            {t(
+                                `${summary.otherAppsOnly} assigned to other Njaz apps`,
+                                `${summary.otherAppsOnly} مخصصون لتطبيقات إنجاز الأخرى`
+                            )}
+                        </p>
+                    </div>
                 </div>
             </div>
 
-            {/* Activity Filter Pills */}
-            <div className="space-y-3 bg-slate-900/50 p-4 rounded-xl border border-slate-800">
-                <div className="flex flex-wrap gap-2">
+            {/* Activity Filter Bar */}
+            <div className="space-y-3 bg-[#0b0f17]/60 p-3.5 rounded-xl border border-white/[0.07]">
+                <div className="flex flex-wrap gap-1.5">
                     {filterChips.map((chip) => {
                         const isActive = filter === chip.id;
                         return (
@@ -287,18 +288,18 @@ export function UsersActivityTab({
                                 key={chip.id}
                                 type="button"
                                 onClick={() => setFilter(chip.id)}
-                                className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold border transition-all ${
+                                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
                                     isActive
-                                        ? 'bg-cyan-500/20 border-cyan-400 text-white shadow-md shadow-cyan-500/15'
-                                        : 'bg-slate-950/60 border-slate-800 text-slate-400 hover:border-slate-600 hover:text-slate-200'
+                                        ? 'bg-white/[0.12] border-white/[0.2] text-white'
+                                        : 'bg-transparent border-white/[0.07] text-slate-400 hover:border-white/[0.15] hover:text-slate-200'
                                 }`}
                             >
                                 <span>{chip.label}</span>
                                 <span
-                                    className={`px-1.5 py-0.5 rounded-md text-[11px] tabular-nums ${
+                                    className={`px-1.5 py-0.5 rounded text-[11px] tabular-nums ${
                                         isActive
-                                            ? 'bg-cyan-400/20 text-cyan-200'
-                                            : 'bg-slate-800 text-slate-400'
+                                            ? 'bg-white/[0.14] text-white'
+                                            : 'bg-white/[0.05] text-slate-400'
                                     }`}
                                 >
                                     {chip.count}
@@ -309,7 +310,7 @@ export function UsersActivityTab({
                 </div>
 
                 {/* Search + Sort Bar */}
-                <div className="flex flex-col sm:flex-row gap-3 pt-1">
+                <div className="flex flex-col sm:flex-row gap-2.5 pt-0.5">
                     <div className="relative flex-1">
                         <input
                             type="text"
@@ -319,13 +320,13 @@ export function UsersActivityTab({
                                 'Search by email, user ID, or app group (e.g. Scholar, Dev)...',
                                 'ابحث بالبريد الإلكتروني أو المعرف أو التطبيق (مثل Scholar أو Dev)...'
                             )}
-                            className="w-full bg-slate-950/80 border border-slate-700/80 rounded-xl px-4 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400"
+                            className="w-full bg-[#111827] border border-white/[0.09] rounded-lg px-3.5 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-sky-400/60"
                         />
                         {search && (
                             <button
                                 type="button"
                                 onClick={() => setSearch('')}
-                                className="absolute top-1/2 -translate-y-1/2 end-3 text-slate-400 hover:text-white text-xs px-1.5 py-0.5 rounded bg-slate-800"
+                                className="absolute top-1/2 -translate-y-1/2 end-2.5 text-slate-400 hover:text-white text-xs px-1.5 py-0.5 rounded bg-white/[0.08]"
                             >
                                 ✕
                             </button>
@@ -339,7 +340,7 @@ export function UsersActivityTab({
                         <select
                             value={sortBy}
                             onChange={(e) => setSortBy(e.target.value as UserSortMode)}
-                            className="bg-slate-950/80 border border-slate-700/80 text-white rounded-xl px-3 py-2.5 text-xs font-semibold focus:border-cyan-400 focus:outline-none"
+                            className="bg-[#111827] border border-white/[0.09] text-white rounded-lg px-3 py-2 text-xs font-medium focus:border-sky-400/60 focus:outline-none"
                         >
                             <option value="most_active">
                                 {t('Most Active in Estebian', 'الأكثر نشاطاً في استبيان')}
@@ -357,8 +358,8 @@ export function UsersActivityTab({
 
             {/* Users Table */}
             {filteredProfiles.length === 0 ? (
-                <div className="text-center py-12 text-slate-400 bg-slate-900/30 rounded-xl border border-slate-800/60">
-                    <p className="font-semibold">
+                <div className="text-center py-12 text-slate-400 bg-[#0b0f17]/40 rounded-xl border border-white/[0.07]">
+                    <p className="font-medium text-sm">
                         {t('No users match the selected activity filter.', 'لا يوجد مستخدمون يطابقون فلتر النشاط المحدد.')}
                     </p>
                     {filter !== 'all' && (
@@ -368,27 +369,27 @@ export function UsersActivityTab({
                                 setFilter('all');
                                 setSearch('');
                             }}
-                            className="mt-3 text-xs text-cyan-400 hover:text-cyan-300 underline"
+                            className="mt-3 text-xs text-sky-400 hover:text-sky-300 underline"
                         >
                             {t('Reset filters', 'إعادة ضبط الفلاتر')}
                         </button>
                     )}
                 </div>
             ) : (
-                <div className="overflow-x-auto rounded-xl border border-slate-800">
+                <div className="overflow-x-auto rounded-xl border border-white/[0.08] bg-[#0b0f17]/45">
                     <table className="w-full text-sm text-slate-300">
                         <thead>
-                            <tr className="bg-slate-950/70 border-b border-slate-800 text-xs text-slate-400 uppercase">
-                                <th className="py-3.5 px-4 text-start">{t('User', 'المستخدم')}</th>
-                                <th className="py-3.5 px-4 text-start">{t('Njaz Classification', 'التصنيف في إنجاز')}</th>
-                                <th className="py-3.5 px-4 text-start">
-                                    {t('Estebian Activity (Scales / Surveys / Reports)', 'نشاط استبيان (مقاييس / استبيانات / تقارير)')}
+                            <tr className="bg-white/[0.025] border-b border-white/[0.08] text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+                                <th className="py-3 px-4 text-start">{t('User', 'المستخدم')}</th>
+                                <th className="py-3 px-4 text-start">{t('Njaz Classification', 'التصنيف في إنجاز')}</th>
+                                <th className="py-3 px-4 text-start">
+                                    {t('Estebian Activity', 'نشاط استبيان')}
                                 </th>
-                                <th className="py-3.5 px-4 text-start">{t('Last Activity', 'آخر نشاط')}</th>
-                                <th className="py-3.5 px-4 text-center">{t('Details', 'التفاصيل')}</th>
+                                <th className="py-3 px-4 text-start">{t('Last Activity', 'آخر نشاط')}</th>
+                                <th className="py-3 px-4 text-center">{t('Details', 'التفاصيل')}</th>
                             </tr>
                         </thead>
-                        <tbody className="divide-y divide-slate-800/60">
+                        <tbody className="divide-y divide-white/[0.06]">
                             {filteredProfiles.map((profile) => {
                                 const { user, counts, segment, appTags, hasEstebianGroup, isAdmin } = profile;
                                 const isActive = counts.totalArtifacts > 0;
@@ -400,10 +401,10 @@ export function UsersActivityTab({
                                 return (
                                     <Fragment key={user.id}>
                                         <tr
-                                            className={`transition-colors ${
+                                            className={`transition-colors even:bg-white/[0.015] ${
                                                 isExpanded
-                                                    ? 'bg-cyan-500/5'
-                                                    : 'hover:bg-slate-800/30'
+                                                    ? 'bg-sky-500/[0.06]'
+                                                    : 'hover:bg-white/[0.03]'
                                             }`}
                                         >
                                             {/* 1. User Identity */}

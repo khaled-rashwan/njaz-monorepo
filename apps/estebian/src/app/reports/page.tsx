@@ -3,8 +3,10 @@
 import { useState, useEffect } from 'react';
 import { getCurrentUser } from 'aws-amplify/auth';
 import Link from 'next/link';
-import { useLanguage, LanguageSwitcher } from '@/components/LanguageContext';
-import { SharedHeader, SharedFooter, FuturisticPanel } from '@njaz/ui-components';
+import { useLanguage } from '@/components/LanguageContext';
+import { FuturisticPanel } from '@njaz/ui-components';
+import { EstebianHeader } from '@/components/EstebianHeader';
+import { EstebianFooter } from '@/components/EstebianFooter';
 import { Survey, Report } from '@/lib/types';
 import { getSurveys, getResponses, getReports } from '@/lib/storage';
 import { getDashboardUrl, getCurrentUrl } from '@njaz/shared-auth';
@@ -56,13 +58,9 @@ export default function ReportsPage() {
 
     return (
         <div className="min-h-screen flex flex-col futuristic-bg" dir={direction}>
-            <SharedHeader
-                currentApp="estebian"
-                showLanguageSwitcher={true}
-                LanguageSwitcher={LanguageSwitcher}
-            />
+            <EstebianHeader />
 
-            <main className="flex-1 md:pt-36 pt-24 pb-8 px-4 md:px-8">
+            <main className="flex-1 pt-24 pb-20 md:pb-10 pb-8 px-4 md:px-8">
                 <div className="max-w-7xl mx-auto">
                     {/* Header */}
                     <div className="mb-8 flex flex-col md:flex-row md:items-end md:justify-between gap-4">
@@ -179,7 +177,7 @@ export default function ReportsPage() {
                 </div>
             </main>
 
-            <SharedFooter direction={direction} t={t} />
+            <EstebianFooter />
         </div>
     );
 }

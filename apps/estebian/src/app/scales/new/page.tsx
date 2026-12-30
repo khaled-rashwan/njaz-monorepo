@@ -4,8 +4,10 @@ import { useState, useEffect } from 'react';
 import { getCurrentUser } from 'aws-amplify/auth';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
-import { useLanguage, LanguageSwitcher } from '@/components/LanguageContext';
-import { SharedHeader, SharedFooter, FuturisticPanel } from '@njaz/ui-components';
+import { useLanguage } from '@/components/LanguageContext';
+import { FuturisticPanel } from '@njaz/ui-components';
+import { EstebianHeader } from '@/components/EstebianHeader';
+import { EstebianFooter } from '@/components/EstebianFooter';
 import { Scale, Dimension, Statement, ScaleOption, getDefaultOptions } from '@/lib/types';
 import { saveScale, generateId } from '@/lib/storage';
 import { getDashboardUrl, getCurrentUrl } from '@njaz/shared-auth';
@@ -333,7 +335,7 @@ export default function NewScalePage() {
     if (!userId) {
         return (
             <div className="min-h-screen flex flex-col futuristic-bg" dir={direction}>
-                <SharedHeader currentApp="estebian" showLanguageSwitcher={true} LanguageSwitcher={LanguageSwitcher} />
+                <EstebianHeader />
                 <main className="flex-1 pt-24 pb-8 px-4 flex items-center justify-center">
                     <FuturisticPanel glowColor="cyan" size="lg">
                         <div className="text-center py-12 px-6">
@@ -345,7 +347,7 @@ export default function NewScalePage() {
                         </div>
                     </FuturisticPanel>
                 </main>
-                <SharedFooter direction={direction} t={t} />
+                <EstebianFooter />
             </div>
         );
     }
@@ -354,12 +356,8 @@ export default function NewScalePage() {
 
     return (
         <div className="min-h-screen flex flex-col futuristic-bg" dir={direction}>
-            <SharedHeader
-                currentApp="estebian"
-                showLanguageSwitcher={true}
-                LanguageSwitcher={LanguageSwitcher}
-            />
-            <main className="flex-1 md:pt-36 pt-24 pb-8 px-4 md:px-8">
+            <EstebianHeader />
+            <main className="flex-1 pt-24 pb-20 md:pb-10 pb-8 px-4 md:px-8">
                 <div className="max-w-4xl mx-auto">
                     {/* Header */}
                     <div className="flex items-center justify-between mb-8">
@@ -620,7 +618,7 @@ export default function NewScalePage() {
                 </div>
             </main>
 
-            <SharedFooter direction={direction} t={t} />
+            <EstebianFooter />
         </div>
     );
 }

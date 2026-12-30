@@ -3,8 +3,10 @@
 import { useState, useEffect, useRef } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
-import { SharedHeader, SharedFooter, FuturisticPanel } from '@njaz/ui-components';
-import { useLanguage, LanguageSwitcher } from '@/components/LanguageContext';
+import { FuturisticPanel } from '@njaz/ui-components';
+import { EstebianHeader } from '@/components/EstebianHeader';
+import { EstebianFooter } from '@/components/EstebianFooter';
+import { useLanguage } from '@/components/LanguageContext';
 import { Report, Survey, CorrelationEntry, InterScaleCorrelation } from '@/lib/types';
 import { getReportById, getSurveyById } from '@/lib/storage';
 import { getUrl } from 'aws-amplify/storage';
@@ -133,13 +135,9 @@ export default function ReportDetailPage() {
 
     return (
         <div className="min-h-screen flex flex-col futuristic-bg" dir={direction}>
-            <SharedHeader
-                currentApp="estebian"
-                showLanguageSwitcher={true}
-                LanguageSwitcher={LanguageSwitcher}
-            />
+            <EstebianHeader />
 
-            <main className="flex-1 md:pt-36 pt-24 pb-8 px-4 md:px-8" dir={direction}>
+            <main className="flex-1 pt-24 pb-20 md:pb-10 pb-8 px-4 md:px-8" dir={direction}>
                 <div id="report-content" className="max-w-5xl mx-auto pb-8">
                     {/* Header */}
                     <div className="mb-8 flex flex-col md:flex-row md:items-end justify-between gap-4">
@@ -1140,7 +1138,7 @@ export default function ReportDetailPage() {
                 </div>
             </main>
 
-            <SharedFooter direction={direction} t={t} />
+            <EstebianFooter />
 
             {survey && report && (
                 <ReportGenerationModal

@@ -1,8 +1,9 @@
 'use client';
 
 import { useSearchParams } from 'next/navigation';
-import { useLanguage, LanguageSwitcher } from '@/components/LanguageContext';
-import { SharedHeader, SharedFooter } from '@njaz/ui-components';
+import { useLanguage } from '@/components/LanguageContext';
+import { EstebianHeader } from '@/components/EstebianHeader';
+import { EstebianFooter } from '@/components/EstebianFooter';
 import { ImportWizard } from '@/components/import/import-wizard';
 import { NavigationAction } from '@/components/navigation';
 
@@ -13,13 +14,9 @@ export default function ImportPage() {
 
     return (
         <div className="min-h-screen flex flex-col futuristic-bg" dir={direction}>
-            <SharedHeader
-                currentApp="estebian"
-                showLanguageSwitcher={true}
-                LanguageSwitcher={LanguageSwitcher}
-            />
+            <EstebianHeader />
 
-            <main className="flex-1 md:pt-36 pt-24 pb-8 px-4 md:px-8">
+            <main className="flex-1 pt-24 pb-20 md:pb-10 pb-8 px-4 md:px-8">
                 <div className="max-w-7xl mx-auto">
                     {/* Breadcrumbs / Back button */}
                     <div className="mb-8">
@@ -44,7 +41,7 @@ export default function ImportPage() {
                 </div>
             </main>
 
-            <SharedFooter direction={direction} t={t} />
+            <EstebianFooter />
         </div>
     );
 }

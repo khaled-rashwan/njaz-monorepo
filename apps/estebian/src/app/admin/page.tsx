@@ -7,8 +7,9 @@ import { getUrl, remove } from 'aws-amplify/storage';
 import type { Schema } from '@njaz/shared-backend';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { SharedHeader, SharedFooter, FuturisticPanel } from '@njaz/ui-components';
-import { useLanguage, LanguageSwitcher } from '@/components/LanguageContext';
+import { EstebianHeader } from '@/components/EstebianHeader';
+import { EstebianFooter } from '@/components/EstebianFooter';
+import { useLanguage } from '@/components/LanguageContext';
 import { getResponses, getReports } from '@/lib/storage';
 import { SurveyResponse } from '@/lib/types';
 import {
@@ -521,135 +522,116 @@ export default function AdminPage() {
 
     return (
         <div className="min-h-screen flex flex-col futuristic-bg" dir={direction}>
-            <SharedHeader
-                currentApp="estebian"
-                showLanguageSwitcher={true}
-                LanguageSwitcher={LanguageSwitcher}
-            />
+            <EstebianHeader />
 
-            <main className="flex-1 pt-24 pb-10 px-3 sm:px-4 md:px-8">
+            <main className="flex-1 pt-24 pb-12 px-3 sm:px-6">
                 <div className="max-w-7xl mx-auto">
                     {/* Header */}
-                    <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-5 gap-3">
+                    <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-3">
                         <div>
-                            <h1 className="text-2xl md:text-3xl font-bold text-white">
+                            <h1 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
                                 {t('Admin Control Center', 'مركز تحكم الإدارة')}
                             </h1>
-                            <p className="text-xs md:text-sm text-slate-400 mt-0.5">
+                            <p className="text-xs sm:text-sm text-slate-400 mt-0.5">
                                 {t(
                                     'Track Estebian user activity, Play Store closed testers, and system records.',
                                     'تتبع نشاط مستخدمي استبيان، ومختبري Google Play، وسجلات النظام.'
                                 )}
                             </p>
                         </div>
-                        <div className="flex items-center gap-2.5 w-full sm:w-auto">
+                        <div className="flex items-center gap-2 w-full sm:w-auto">
                             <button
                                 type="button"
                                 onClick={() => loadAllData()}
                                 disabled={isRefreshing}
-                                className="flex-1 sm:flex-none px-4 py-2 rounded-xl bg-slate-900/80 border border-cyan-500/30 hover:border-cyan-400 text-cyan-300 hover:text-white text-xs sm:text-sm font-semibold transition-all disabled:opacity-50"
+                                className="flex-1 sm:flex-none px-3.5 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.09] border border-white/[0.1] text-slate-200 hover:text-white text-xs font-semibold transition-colors disabled:opacity-50"
                             >
                                 {isRefreshing
                                     ? t('Refreshing...', 'جاري التحديث...')
                                     : `↻ ${t('Refresh', 'تحديث')}`}
                             </button>
-                            <Link href="/" className="flex-1 sm:flex-none text-center futuristic-btn px-4 py-2 text-xs sm:text-sm">
-                                {t('Back to Dashboard', 'العودة للرئيسية')}
+                            <Link
+                                href="/"
+                                className="flex-1 sm:flex-none text-center px-3.5 py-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-slate-300 hover:text-white text-xs font-medium transition-colors"
+                            >
+                                {t('Back to Workspace', 'العودة للرئيسية')}
                             </Link>
                         </div>
                     </div>
 
-                    {/* Compact Stats Strip (scrollable single row on mobile, 5-col grid on md+) */}
-                    <div className="flex md:grid md:grid-cols-5 gap-2.5 md:gap-4 mb-5 overflow-x-auto pb-1">
-                        <button
-                            type="button"
-                            onClick={() => setActiveTab('users')}
-                            className="min-w-[125px] md:min-w-0 flex-shrink-0 text-start"
-                        >
-                            <FuturisticPanel glowColor="green" size="sm">
-                                <div className="text-center">
-                                    <p className="text-[11px] md:text-xs text-slate-400 whitespace-nowrap">
-                                        {t('Estebian Users', 'نشطو استبيان')}
-                                    </p>
-                                    <p className="text-xl md:text-2xl font-extrabold text-emerald-400 mt-0.5 tabular-nums">
-                                        {stats.activeEstebianUsers}
-                                        {stats.totalUsers > 0 && (
-                                            <span className="text-xs font-normal text-slate-400">
-                                                /{stats.totalUsers}
-                                            </span>
-                                        )}
-                                    </p>
-                                </div>
-                            </FuturisticPanel>
-                        </button>
+                    {/* Unified Apple-Style KPI Summary Strip */}
+                    <div className="estebian-surface overflow-hidden mb-5">
+                        <div className="grid grid-cols-2 sm:grid-cols-5 divide-y sm:divide-y-0 sm:divide-x rtl:divide-x-reverse divide-white/[0.07]">
+                            <button
+                                type="button"
+                                onClick={() => setActiveTab('users')}
+                                className="p-3.5 sm:p-4 text-start hover:bg-white/[0.025] transition-colors"
+                            >
+                                <p className="text-[11px] text-slate-400 whitespace-nowrap">
+                                    {t('Estebian Users', 'نشطو استبيان')}
+                                </p>
+                                <p className="text-xl font-bold text-emerald-400 mt-0.5 tabular-nums">
+                                    {stats.activeEstebianUsers}
+                                    {stats.totalUsers > 0 && (
+                                        <span className="text-xs font-normal text-slate-500">
+                                            /{stats.totalUsers}
+                                        </span>
+                                    )}
+                                </p>
+                            </button>
 
-                        <button
-                            type="button"
-                            onClick={() => setActiveTab('surveys')}
-                            className="min-w-[105px] md:min-w-0 flex-shrink-0 text-start"
-                        >
-                            <FuturisticPanel glowColor="cyan" size="sm">
-                                <div className="text-center">
-                                    <p className="text-[11px] md:text-xs text-slate-400 whitespace-nowrap">
-                                        {t('Surveys', 'الاستبيانات')}
-                                    </p>
-                                    <p className="text-xl md:text-2xl font-extrabold text-white mt-0.5 tabular-nums">
-                                        {stats.surveys}
-                                    </p>
-                                </div>
-                            </FuturisticPanel>
-                        </button>
+                            <button
+                                type="button"
+                                onClick={() => setActiveTab('surveys')}
+                                className="p-3.5 sm:p-4 text-start hover:bg-white/[0.025] transition-colors"
+                            >
+                                <p className="text-[11px] text-slate-400 whitespace-nowrap">
+                                    {t('Surveys', 'الاستبيانات')}
+                                </p>
+                                <p className="text-xl font-bold text-white mt-0.5 tabular-nums">
+                                    {stats.surveys}
+                                </p>
+                            </button>
 
-                        <button
-                            type="button"
-                            onClick={() => setActiveTab('scales')}
-                            className="min-w-[105px] md:min-w-0 flex-shrink-0 text-start"
-                        >
-                            <FuturisticPanel glowColor="purple" size="sm">
-                                <div className="text-center">
-                                    <p className="text-[11px] md:text-xs text-slate-400 whitespace-nowrap">
-                                        {t('Scales', 'المقاييس')}
-                                    </p>
-                                    <p className="text-xl md:text-2xl font-extrabold text-white mt-0.5 tabular-nums">
-                                        {stats.scales}
-                                    </p>
-                                </div>
-                            </FuturisticPanel>
-                        </button>
+                            <button
+                                type="button"
+                                onClick={() => setActiveTab('scales')}
+                                className="p-3.5 sm:p-4 text-start hover:bg-white/[0.025] transition-colors"
+                            >
+                                <p className="text-[11px] text-slate-400 whitespace-nowrap">
+                                    {t('Scales', 'المقاييس')}
+                                </p>
+                                <p className="text-xl font-bold text-white mt-0.5 tabular-nums">
+                                    {stats.scales}
+                                </p>
+                            </button>
 
-                        <button
-                            type="button"
-                            onClick={() => setActiveTab('responses')}
-                            className="min-w-[105px] md:min-w-0 flex-shrink-0 text-start"
-                        >
-                            <FuturisticPanel glowColor="green" size="sm">
-                                <div className="text-center">
-                                    <p className="text-[11px] md:text-xs text-slate-400 whitespace-nowrap">
-                                        {t('Responses', 'الاستجابات')}
-                                    </p>
-                                    <p className="text-xl md:text-2xl font-extrabold text-white mt-0.5 tabular-nums">
-                                        {stats.responses}
-                                    </p>
-                                </div>
-                            </FuturisticPanel>
-                        </button>
+                            <button
+                                type="button"
+                                onClick={() => setActiveTab('responses')}
+                                className="p-3.5 sm:p-4 text-start hover:bg-white/[0.025] transition-colors"
+                            >
+                                <p className="text-[11px] text-slate-400 whitespace-nowrap">
+                                    {t('Responses', 'الاستجابات')}
+                                </p>
+                                <p className="text-xl font-bold text-white mt-0.5 tabular-nums">
+                                    {stats.responses}
+                                </p>
+                            </button>
 
-                        <button
-                            type="button"
-                            onClick={() => setActiveTab('reports')}
-                            className="min-w-[115px] md:min-w-0 flex-shrink-0 text-start"
-                        >
-                            <FuturisticPanel glowColor="gold" size="sm">
-                                <div className="text-center">
-                                    <p className="text-[11px] md:text-xs text-slate-400 whitespace-nowrap">
-                                        {t('Reports', 'التقارير')}
-                                    </p>
-                                    <p className="text-xl md:text-2xl font-extrabold text-white mt-0.5 tabular-nums">
-                                        {stats.reports}
-                                    </p>
-                                </div>
-                            </FuturisticPanel>
-                        </button>
+                            <button
+                                type="button"
+                                onClick={() => setActiveTab('reports')}
+                                className="col-span-2 sm:col-span-1 p-3.5 sm:p-4 text-start hover:bg-white/[0.025] transition-colors"
+                            >
+                                <p className="text-[11px] text-slate-400 whitespace-nowrap">
+                                    {t('Reports', 'التقارير')}
+                                </p>
+                                <p className="text-xl font-bold text-white mt-0.5 tabular-nums">
+                                    {stats.reports}
+                                </p>
+                            </button>
+                        </div>
                     </div>
 
                     {/* Action Toast Notifications */}
@@ -657,8 +639,8 @@ export default function AdminPage() {
                         <div
                             className={`p-3.5 rounded-xl border mb-5 animate-fade-in flex items-center gap-3 ${
                                 statusMessage.type === 'success'
-                                    ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'
-                                    : 'bg-rose-500/10 border-rose-500/30 text-rose-400'
+                                    ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-300'
+                                    : 'bg-rose-500/10 border-rose-500/25 text-rose-300'
                             }`}
                         >
                             <div
@@ -670,99 +652,115 @@ export default function AdminPage() {
                         </div>
                     )}
 
-                    {/* Full-Width Horizontal Tab Navigation (Zero mobile bloat + 100% table width on desktop) */}
-                    <div className="mb-5 flex items-center gap-2 overflow-x-auto pb-1.5">
-                        <button
-                            type="button"
-                            onClick={() => setActiveTab('users')}
-                            className={`shrink-0 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border text-xs sm:text-sm font-bold transition-all whitespace-nowrap ${
-                                activeTab === 'users'
-                                    ? 'bg-gradient-to-r from-cyan-500/20 to-emerald-500/20 border-cyan-400 text-white shadow-lg shadow-cyan-500/10'
-                                    : 'bg-slate-900/60 border-slate-800 text-slate-400 hover:border-slate-600 hover:text-slate-200'
-                            }`}
-                        >
-                            <span>👤 {t('Users & Activity', 'المستخدمون والنشاط')}</span>
-                            <span className="text-[11px] px-1.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-300 border border-emerald-500/25 tabular-nums">
-                                {stats.activeEstebianUsers}/{stats.totalUsers}
-                            </span>
-                        </button>
+                    {/* Clean Segmented Horizontal Tab Bar */}
+                    <div className="mb-5 overflow-x-auto pb-1">
+                        <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-[#111827]/90 border border-white/[0.08] min-w-full sm:min-w-0">
+                            <button
+                                type="button"
+                                onClick={() => setActiveTab('users')}
+                                className={`shrink-0 inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
+                                    activeTab === 'users'
+                                        ? 'bg-white/[0.11] text-white'
+                                        : 'text-slate-400 hover:text-slate-200 hover:bg-white/[0.04]'
+                                }`}
+                            >
+                                <span>{t('Users & Activity', 'المستخدمون والنشاط')}</span>
+                                <span className="text-[11px] px-1.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-300 tabular-nums">
+                                    {stats.activeEstebianUsers}/{stats.totalUsers}
+                                </span>
+                            </button>
 
-                        <button
-                            type="button"
-                            onClick={() => setActiveTab('play_store')}
-                            className={`shrink-0 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border text-xs sm:text-sm font-bold transition-all whitespace-nowrap ${
-                                activeTab === 'play_store'
-                                    ? 'bg-gradient-to-r from-emerald-500/20 to-cyan-500/20 border-emerald-400 text-white shadow-lg shadow-emerald-500/10'
-                                    : 'bg-slate-900/60 border-slate-800 text-slate-400 hover:border-slate-600 hover:text-slate-200'
-                            }`}
-                        >
-                            <span>🤖 {t('Android Play Store', 'متجر Google Play')}</span>
-                            <span className="text-[11px] px-1.5 py-0.5 rounded-md bg-cyan-500/15 text-cyan-300 border border-cyan-500/25 tabular-nums">
-                                {
-                                    playTesters.filter(
-                                        (pt) =>
-                                            pt.track === 'android_closed' &&
-                                            (pt.platformsSeen?.includes('android_twa') ||
-                                                pt.manualInstallVerified)
-                                    ).length
-                                }
-                                /12
-                            </span>
-                        </button>
+                            <button
+                                type="button"
+                                onClick={() => setActiveTab('play_store')}
+                                className={`shrink-0 inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
+                                    activeTab === 'play_store'
+                                        ? 'bg-white/[0.11] text-white'
+                                        : 'text-slate-400 hover:text-slate-200 hover:bg-white/[0.04]'
+                                }`}
+                            >
+                                <span>{t('Android Play Store', 'متجر Google Play')}</span>
+                                <span className="text-[11px] px-1.5 py-0.5 rounded-md bg-sky-500/15 text-sky-300 tabular-nums">
+                                    {
+                                        playTesters.filter((pt) => {
+                                            if (pt.track !== 'android_closed') return false;
+                                            if (pt.manualInstallVerified || pt.platformsSeen?.includes('android_twa')) {
+                                                return true;
+                                            }
+                                            const normEmail = pt.email.trim().toLowerCase();
+                                            const matchedTel = userTelemetry.find(
+                                                (ut) => ut.email?.trim().toLowerCase() === normEmail
+                                            );
+                                            if (matchedTel?.platformsSeen?.includes('android_twa')) {
+                                                return true;
+                                            }
+                                            const matchedProf = userProfiles.find(
+                                                (up) => up.user.email?.trim().toLowerCase() === normEmail
+                                            );
+                                            if (matchedProf) {
+                                                const telById = userTelemetry.find((ut) => ut.id === matchedProf.user.id);
+                                                if (telById?.platformsSeen?.includes('android_twa')) return true;
+                                            }
+                                            return false;
+                                        }).length
+                                    }
+                                    /12
+                                </span>
+                            </button>
 
-                        <button
-                            type="button"
-                            onClick={() => setActiveTab('surveys')}
-                            className={`shrink-0 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border text-xs sm:text-sm font-bold transition-all whitespace-nowrap ${
-                                activeTab === 'surveys'
-                                    ? 'bg-gradient-to-r from-cyan-500/20 to-purple-500/20 border-cyan-400 text-white shadow-lg shadow-cyan-500/10'
-                                    : 'bg-slate-900/60 border-slate-800 text-slate-400 hover:border-slate-600 hover:text-slate-200'
-                            }`}
-                        >
-                            <span>📝 {t('Surveys', 'الاستبيانات')}</span>
-                        </button>
+                            <button
+                                type="button"
+                                onClick={() => setActiveTab('surveys')}
+                                className={`shrink-0 inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
+                                    activeTab === 'surveys'
+                                        ? 'bg-white/[0.11] text-white'
+                                        : 'text-slate-400 hover:text-slate-200 hover:bg-white/[0.04]'
+                                }`}
+                            >
+                                <span>{t('Surveys', 'الاستبيانات')}</span>
+                            </button>
 
-                        <button
-                            type="button"
-                            onClick={() => setActiveTab('scales')}
-                            className={`shrink-0 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border text-xs sm:text-sm font-bold transition-all whitespace-nowrap ${
-                                activeTab === 'scales'
-                                    ? 'bg-gradient-to-r from-cyan-500/20 to-purple-500/20 border-cyan-400 text-white shadow-lg shadow-cyan-500/10'
-                                    : 'bg-slate-900/60 border-slate-800 text-slate-400 hover:border-slate-600 hover:text-slate-200'
-                            }`}
-                        >
-                            <span>📏 {t('Scales', 'المقاييس')}</span>
-                        </button>
+                            <button
+                                type="button"
+                                onClick={() => setActiveTab('scales')}
+                                className={`shrink-0 inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
+                                    activeTab === 'scales'
+                                        ? 'bg-white/[0.11] text-white'
+                                        : 'text-slate-400 hover:text-slate-200 hover:bg-white/[0.04]'
+                                }`}
+                            >
+                                <span>{t('Scales', 'المقاييس')}</span>
+                            </button>
 
-                        <button
-                            type="button"
-                            onClick={() => setActiveTab('responses')}
-                            className={`shrink-0 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border text-xs sm:text-sm font-bold transition-all whitespace-nowrap ${
-                                activeTab === 'responses'
-                                    ? 'bg-gradient-to-r from-cyan-500/20 to-purple-500/20 border-cyan-400 text-white shadow-lg shadow-cyan-500/10'
-                                    : 'bg-slate-900/60 border-slate-800 text-slate-400 hover:border-slate-600 hover:text-slate-200'
-                            }`}
-                        >
-                            <span>👥 {t('Responses', 'الاستجابات')}</span>
-                        </button>
+                            <button
+                                type="button"
+                                onClick={() => setActiveTab('responses')}
+                                className={`shrink-0 inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
+                                    activeTab === 'responses'
+                                        ? 'bg-white/[0.11] text-white'
+                                        : 'text-slate-400 hover:text-slate-200 hover:bg-white/[0.04]'
+                                }`}
+                            >
+                                <span>{t('Responses', 'الاستجابات')}</span>
+                            </button>
 
-                        <button
-                            type="button"
-                            onClick={() => setActiveTab('reports')}
-                            className={`shrink-0 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border text-xs sm:text-sm font-bold transition-all whitespace-nowrap ${
-                                activeTab === 'reports'
-                                    ? 'bg-gradient-to-r from-cyan-500/20 to-purple-500/20 border-cyan-400 text-white shadow-lg shadow-cyan-500/10'
-                                    : 'bg-slate-900/60 border-slate-800 text-slate-400 hover:border-slate-600 hover:text-slate-200'
-                            }`}
-                        >
-                            <span>📂 {t('Reports & S3', 'التقارير و S3')}</span>
-                        </button>
+                            <button
+                                type="button"
+                                onClick={() => setActiveTab('reports')}
+                                className={`shrink-0 inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
+                                    activeTab === 'reports'
+                                        ? 'bg-white/[0.11] text-white'
+                                        : 'text-slate-400 hover:text-slate-200 hover:bg-white/[0.04]'
+                                }`}
+                            >
+                                <span>{t('Reports & S3', 'التقارير و S3')}</span>
+                            </button>
+                        </div>
                     </div>
 
                     {/* Full-Width Content Panel */}
-                    <div>
-                        <FuturisticPanel glowColor="cyan" size="md">
-                            <div className="p-1 sm:p-2">
+                    <div className="estebian-surface p-4 sm:p-6">
+                            <div>
                                     {/* --- 0. USERS & ACTIVITY TAB --- */}
                                     {activeTab === 'users' && (
                                         <UsersActivityTab
@@ -1125,12 +1123,11 @@ export default function AdminPage() {
                                         </div>
                                     )}
                                 </div>
-                            </FuturisticPanel>
                     </div>
                 </div>
             </main>
 
-            <SharedFooter direction={direction} t={t} />
+            <EstebianFooter />
         </div>
     );
 }
